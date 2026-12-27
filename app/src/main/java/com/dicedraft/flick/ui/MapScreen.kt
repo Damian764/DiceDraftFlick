@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,8 +37,8 @@ import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.model.*
 import com.dicedraft.flick.ui.theme.Palette
 
-private val ROW = 54.dp
-private val NODE = 46.dp
+private val MAX_ROW = 66.dp
+private val MAX_NODE = 48.dp
 
 private fun colorOf(kind: NodeKind) = when (kind) {
     NodeKind.FIGHT -> Palette.parchment
@@ -73,13 +77,17 @@ private fun describe(node: MapNode, game: GameState): Pair<String, String> {
 
 /** Boss at the top, start at the bottom. */
 @Composable
-private fun RunMap(game: GameState, selected: MapNode?, onSelect: (MapNode) -> Unit) {
+private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSelect: (MapNode) -> Unit) {
     val map = MapGen.map(game.seed)
     val open = if (game.phase == Phase.PATH) GameEngine.choices(game) else emptyList()
-    BoxWithConstraints(Modifier.fillMaxWidth().height(ROW * map.size)) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = maxWidth
+        // Rows shrink to fit, so the buttons below never leave the screen.
+        val ROW = minOf(MAX_ROW, maxHeight / map.size)
+        val NODE = minOf(MAX_NODE, ROW - 5.dp)
+        val top = (maxHeight - ROW * map.size) / 2
         fun x(node: MapNode) = width * ((node.col + 1f) / (map[node.row].size + 1f))
-        fun y(node: MapNode) = ROW * (map.size - 1 - node.row) + ROW / 2
+        fun y(node: MapNode) = top + ROW * (map.size - 1 - node.row) + ROW / 2
         Canvas(Modifier.matchParentSize()) {
             map.flatten().forEach { node ->
                 node.next.forEach { col ->
@@ -110,7 +118,7 @@ private fun RunMap(game: GameState, selected: MapNode?, onSelect: (MapNode) -> U
             ) {
                 val symbol = symbolOf(node.kind)
                 if (symbol == null) {
-                    EnemyArt(node.enemy, Modifier.size(36.dp))
+                    EnemyArt(node.enemy, Modifier.size(NODE * 0.78f))
                 } else {
                     Text(symbol, fontSize = 10.sp, fontWeight = FontWeight.Black, color = color)
                 }
@@ -166,7 +174,14 @@ fun MapOverlay(
     onPick: (Int) -> Unit,
     onNewRun: (String) -> Unit,
     onClose: (() -> Unit)?,
-) = Scrim {
+) = Column(
+    Modifier.fillMaxSize().background(Palette.night)
+        // Nothing behind the map can be touched.
+        .pointerInput(Unit) { detectTapGestures { } }
+        .systemBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
     var selected by remember(game.row, game.col, game.seed) { mutableStateOf<MapNode?>(null) }
     var seeds by remember { mutableStateOf(false) }
     val choosing = game.phase == Phase.PATH
@@ -178,36 +193,44 @@ fun MapOverlay(
         "HP ${game.playerHp}/${game.playerMaxHp} · Gold ${game.gold} · Seed ${game.seed}",
         fontSize = 12.sp, color = Palette.parchment,
     )
-    RunMap(game, selected) { selected = it }
-
-    val node = selected
-    val index = if (choosing) GameEngine.choices(game).indexOf(node) else -1
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 66.dp)
-            .background(Palette.panel, RoundedCornerShape(12.dp)).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (node == null) {
-            Text("Tap a node to see what is there.", fontSize = 13.sp, color = Palette.parchment)
-        } else {
-            val (title, detail) = describe(node, game)
-            Text(title, fontWeight = FontWeight.Black, color = colorOf(node.kind))
-            Text(detail, fontSize = 13.sp, color = Palette.parchment, textAlign = TextAlign.Center)
-        }
-    }
-    if (choosing) {
-        Button(
-            onClick = { onPick(index) },
-            enabled = node != null && index >= 0 && GameEngine.canTake(game, node),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("GO", fontWeight = FontWeight.Black) }
-    }
     if (seeds) {
-        SeedPanel(game.seed, confirm = true, onNewRun = onNewRun)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            SeedPanel(game.seed, confirm = true, onNewRun = onNewRun)
+        }
+        OutlinedButton(onClick = { seeds = false }, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE MAP") }
     } else {
-        OutlinedButton(onClick = { seeds = true }, modifier = Modifier.fillMaxWidth()) { Text("SEED / NEW RUN") }
-    }
-    if (onClose != null) {
-        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE FIGHT") }
+        RunMap(game, selected, Modifier.weight(1f)) { selected = it }
+
+        val node = selected
+        val index = if (choosing) GameEngine.choices(game).indexOf(node) else -1
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 62.dp)
+                .background(Palette.panel, RoundedCornerShape(12.dp)).padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (node == null) {
+                Text("Tap a node to see what is there.", fontSize = 13.sp, color = Palette.parchment)
+            } else {
+                val (title, detail) = describe(node, game)
+                Text(title, fontWeight = FontWeight.Black, color = colorOf(node.kind))
+                Text(detail, fontSize = 12.sp, lineHeight = 15.sp, color = Palette.parchment, textAlign = TextAlign.Center)
+            }
+        }
+        if (choosing) {
+            Button(
+                onClick = { onPick(index) },
+                enabled = node != null && index >= 0 && GameEngine.canTake(game, node),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+            ) { Text("GO", fontWeight = FontWeight.Black) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text("SEED / NEW RUN") }
+            if (onClose != null) {
+                OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("CLOSE MAP") }
+            }
+        }
     }
 }
