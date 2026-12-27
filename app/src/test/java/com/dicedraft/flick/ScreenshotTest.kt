@@ -1,0 +1,73 @@
+package com.dicedraft.flick
+
+import android.app.Application
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.SaveCodec
+import com.dicedraft.flick.model.*
+import com.dicedraft.flick.ui.GameScreen
+import com.dicedraft.flick.ui.theme.DiceDraftTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Renders the real screen from a prepared save file. Images land in build/screens. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun capture(name: String, state: GameState) {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        File(app.filesDir, "run.save").writeText(SaveCodec.encode(state))
+        val viewModel = GameViewModel(app)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { DiceDraftTheme { GameScreen(viewModel) } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    private fun drafting(): GameState {
+        var s = GameEngine.newRun(7)
+        repeat(2) { s = GameEngine.reduce(s, Action.Advance).state }
+        return s.copy(dice = s.dice.mapIndexed { i, d -> d.copy(face = listOf(4, 3, 6, 2)[i]) })
+    }
+
+    private fun GameState.put(id: Int, slot: SlotType) =
+        GameEngine.reduce(this, Action.Assign(id, slot)).state
+
+    @Test fun start() = capture("1-start", drafting())
+
+    @Test fun drafted() = capture(
+        "2-drafted",
+        drafting().put(0, SlotType.ATTACK).put(1, SlotType.ATTACK).put(2, SlotType.EVADE),
+    )
+
+    @Test fun windUp() {
+        val s = drafting()
+        capture(
+            "3-windup",
+            s.copy(enemy = s.enemy.copy(intent = Intent("CROUCH", 0, interrupt = 11)))
+                .put(2, SlotType.ATTACK),
+        )
+    }
+
+    @Test fun reward() = capture(
+        "4-reward",
+        drafting().copy(
+            phase = Phase.REWARD,
+            rewards = listOf(Reward.NewDie(DieType.FROST), Reward.NewRelic(RelicId.MOMENTUM), Reward.NewDie(DieType.HEAVY)),
+        ),
+    )
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallPhone() = capture("5-small", drafting().put(0, SlotType.GUARD).put(1, SlotType.GUARD))
+}

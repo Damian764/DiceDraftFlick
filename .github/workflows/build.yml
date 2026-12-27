@@ -1,6 +1,7 @@
 name: Build APK
 on:
   push:
+    branches-ignore: [ui-screens]
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,7 +21,16 @@ jobs:
           test -n "$VERSION"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/DiceDraftFlick-$VERSION.apk"
+      - name: Publish screenshots of side branches
+        if: github.ref_name != 'main'
+        run: |
+          cd app/build/screens
+          git init -q -b ui-screens
+          git add .
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Screens of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ui-screens
       - name: Publish the APK
+        if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" "DiceDraftFlick-$VERSION.apk" --title "Dice-Draft Flick $VERSION" --notes "Debug APK, build $GITHUB_RUN_NUMBER" --target "$GITHUB_SHA"
