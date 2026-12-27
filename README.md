@@ -9,8 +9,8 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** the game engine was compiled and its 15 tests pass. The Android and
-Compose code has not been compiled or run, because no Android SDK was available.
+**Status:** GitHub Actions runs the 15 engine tests, builds the debug APK and publishes
+it under Releases on each push. The screens have no automated tests.
 
 ## Layout
     model/     state, actions, events
