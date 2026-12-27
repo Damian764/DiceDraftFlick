@@ -135,7 +135,7 @@ fun GameScreen(viewModel: GameViewModel) {
                     fontWeight = FontWeight.Black, color = Palette.parchment,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("RUN GOLD: ${game.gold}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+                    Text("GOLD: ${game.gold}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.gold)
                     Text(
                         "MAP", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
                         modifier = Modifier.padding(start = 8.dp)
