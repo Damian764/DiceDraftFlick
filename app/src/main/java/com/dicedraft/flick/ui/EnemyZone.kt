@@ -1,63 +1,127 @@
 package com.dicedraft.flick.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.config.EnemyConfig
 import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.Preview
 import com.dicedraft.flick.model.*
 import com.dicedraft.flick.ui.theme.Palette
 
+/** [loss] is the HP this turn is about to remove, shown as a pale segment. */
 @Composable
-fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier) {
+fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier, loss: Int = 0) {
     val fraction by animateFloatAsState((hp.toFloat() / max).coerceIn(0f, 1f), label = "hp")
+    val after = (hp - loss).coerceAtLeast(0)
+    val kept by animateFloatAsState((after.toFloat() / max).coerceIn(0f, 1f), label = "after")
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.weight(1f).height(18.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xCC000000)),
+            Modifier.weight(1f).height(20.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xCC000000)),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.align(Alignment.CenterStart).fillMaxHeight()
-                    .fillMaxWidth(fraction).background(Palette.blood),
+            val bar = Modifier.align(Alignment.CenterStart).fillMaxHeight()
+            if (loss > 0) Box(bar.fillMaxWidth(fraction).background(Color(0xFFFFD27A)))
+            Box(bar.fillMaxWidth(if (loss > 0) kept else fraction).background(Palette.blood))
+            Text(
+                when {
+                    loss <= 0 -> "HP $hp / $max"
+                    after == 0 -> "HP $hp → LETHAL"
+                    else -> "HP $hp → $after"
+                },
+                fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color.White,
+                modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp),
             )
-            Text("HP $hp / $max", fontSize = 11.sp, lineHeight = 12.sp,
-                fontWeight = FontWeight.Black, color = Color.White)
         }
         if (shield > 0) {
             Spacer(Modifier.width(4.dp))
-            Text(
-                "🛡 $shield", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color.White,
-                modifier = Modifier.background(Palette.shield, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp),
-            )
+            Row(
+                Modifier.background(Palette.shield, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlyphIcon(Glyph.SHIELD, Color.White, 12.dp)
+                Text(" $shield", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color.White)
+            }
         }
     }
 }
 
-private fun intentText(game: GameState, incoming: Int): String {
+@Composable
+private fun Chip(text: String, color: Color) {
+    Text(
+        text, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, color = color,
+        modifier = Modifier.border(1.dp, color, RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
+/** Big icon and number first, details as chips. */
+@Composable
+private fun IntentPanel(game: GameState, preview: Preview) {
     val intent = game.enemy.intent
-    if (game.enemyStunned) return "STUNNED · HEAVY STRIKE READY"
-    if (intent.interrupt > 0) return "${intent.name}: DEAL ${intent.interrupt}+ TO INTERRUPT"
-    val parts = mutableListOf("${intent.name}: $incoming DMG")
-    if (intent.unblockable) parts += "UNBLOCKABLE"
-    if (intent.undodgeable) parts += "CAN'T DODGE" else parts += "SPEED ${intent.speed}"
-    if (intent.shield > 0) parts += "+${intent.shield} SHIELD"
-    if (intent.hex == Hex.LOCK_SLOT) parts += "LOCKS ${game.lockedSlot?.title}"
-    if (intent.hex == Hex.FLIP_DIE) parts += "FLIPS A DIE"
-    return parts.joinToString(" · ")
+    val windUp = !game.enemyStunned && intent.interrupt > 0
+    val (glyph, tint) = when {
+        game.enemyStunned -> Glyph.BOLT to Palette.charge
+        windUp -> Glyph.HOURGLASS to Palette.gold
+        intent.unblockable -> Glyph.BROKEN_SHIELD to Color(0xFFFF6B4A)
+        else -> Glyph.SWORD to Color(0xFFFF6B4A)
+    }
+    Row(
+        Modifier
+            .background(Color(0xE6140C0E), RoundedCornerShape(14.dp))
+            .border(2.dp, tint, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        GlyphIcon(glyph, tint, 26.dp)
+        if (!game.enemyStunned && !windUp) {
+            Text("${preview.incoming}", fontSize = 28.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, color = Color.White)
+        }
+        Column {
+            Text(
+                if (game.enemyStunned) "STUNNED" else intent.name,
+                fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, color = Color.White,
+            )
+            when {
+                game.enemyStunned -> Chip("HEAVY STRIKE READY", tint)
+                windUp -> {
+                    // How close the drafted dice are to cancelling the big hit.
+                    val done = preview.damageDealt >= intent.interrupt
+                    Text(
+                        if (done) "WILL INTERRUPT" else "INTERRUPT: ${preview.damageDealt} / ${intent.interrupt}",
+                        fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = tint,
+                    )
+                    Box(Modifier.width(120.dp).height(5.dp).background(Color(0x55FFFFFF))) {
+                        val f = (preview.damageDealt.toFloat() / intent.interrupt).coerceIn(0f, 1f)
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(tint))
+                    }
+                }
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (intent.unblockable) Chip("UNBLOCKABLE", tint)
+                    if (intent.undodgeable) Chip("NO DODGE", tint) else Chip("SPEED ${intent.speed}", Palette.gold)
+                    if (intent.shield > 0) Chip("+${intent.shield} SHIELD", Palette.shield)
+                    if (intent.hex == Hex.LOCK_SLOT) Chip("LOCKS ${game.lockedSlot?.title}", Palette.charge)
+                    if (intent.hex == Hex.FLIP_DIE) Chip("FLIPS A DIE", Palette.charge)
+                }
+            }
+        }
+    }
 }
 
 private fun nextText(game: GameState): String {
@@ -65,16 +129,26 @@ private fun nextText(game: GameState): String {
     val detail = when {
         next.interrupt > 0 -> "winds up"
         next.unblockable -> "${next.damage} unblockable"
-        next.undodgeable -> "${next.damage}, can't dodge"
+        next.undodgeable -> "${next.damage}, no dodge"
         else -> "${next.damage} dmg"
     }
-    return "NEXT: ${next.name} ($detail)"
+    return "Next: ${next.name} · $detail"
 }
 
 @Composable
-fun EnemyZone(game: GameState, step: ResolveStep?, incoming: Int, modifier: Modifier) {
+fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Preview, modifier: Modifier) {
     val enemy = game.enemy
-    Box(modifier) {
+    // Recoil and flash when a step damages the enemy.
+    val recoil = remember { Animatable(0f) }
+    LaunchedEffect(stepNumber) {
+        val hit = step != null && step.onEnemy &&
+            step.kind in listOf(StepKind.ATTACK, StepKind.PARRY, StepKind.HEAVY_STRIKE)
+        if (hit) {
+            recoil.snapTo(1f)
+            recoil.animateTo(0f, tween(360))
+        }
+    }
+    Box(modifier.clipToBounds()) {
         DungeonBackdrop(Modifier.matchParentSize())
         Column(
             Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -85,19 +159,23 @@ fun EnemyZone(game: GameState, step: ResolveStep?, incoming: Int, modifier: Modi
                 if (title.isEmpty()) enemy.name else "$title · ${enemy.name}",
                 fontSize = 15.sp, fontWeight = FontWeight.Black, color = Palette.parchment,
             )
-            HpBar(step?.enemyHp ?: enemy.hp, enemy.maxHp, step?.enemyShield ?: enemy.shield)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                intentText(game, incoming),
-                fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color.White,
-                modifier = Modifier
-                    .background(Color(0xFF8E1F1F), RoundedCornerShape(8.dp))
-                    .border(2.dp, Palette.blood, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                textAlign = TextAlign.Center,
+            HpBar(
+                step?.enemyHp ?: enemy.hp, enemy.maxHp, step?.enemyShield ?: enemy.shield,
+                loss = if (game.phase == Phase.DRAFTING) preview.damageDealt else 0,
             )
-            Text(nextText(game), fontSize = 11.sp, color = Palette.parchment)
-            EnemyArt(enemy.id, Modifier.weight(1f).fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
+            IntentPanel(game, preview)
+            Text(nextText(game), fontSize = 11.sp, color = Color(0xB3F4EBD8))
+            EnemyArt(
+                enemy.id,
+                Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                    val r = recoil.value
+                    translationY = -r * 24f
+                    scaleX = 1f + r * 0.08f
+                    scaleY = 1f - r * 0.08f
+                    alpha = if (r > 0.6f) 0.45f else 1f
+                },
+            )
         }
     }
 }

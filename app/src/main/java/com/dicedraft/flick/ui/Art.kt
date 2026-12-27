@@ -56,7 +56,17 @@ fun DungeonBackdrop(modifier: Modifier) {
             drawCircle(Color(0xFFFF8A1F), w * 0.022f * flicker, flame)
             drawCircle(Color(0xFFFFE08A), w * 0.012f * flicker, flame)
         }
-        drawRect(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent, Color(0xAA000000))))
+        // Flagstone floor in rough perspective.
+        val floor = h * 0.74f
+        drawRect(Color(0xFF34302C), Offset(0f, floor), Size(w, h - floor))
+        for (i in -4..4) {
+            drawLine(Color(0x66000000), Offset(w / 2 + i * w * 0.11f, floor), Offset(w / 2 + i * w * 0.26f, h), 2f)
+        }
+        for (f in listOf(0f, 0.3f, 0.68f)) {
+            val y = floor + (h - floor) * f
+            drawLine(Color(0x66000000), Offset(0f, y), Offset(w, y), 2f)
+        }
+        drawRect(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent, Color(0x66000000))))
     }
 }
 

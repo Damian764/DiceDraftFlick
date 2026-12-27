@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.config.DiceConfig
 import com.dicedraft.flick.config.RelicConfig
+import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.model.*
 import com.dicedraft.flick.ui.theme.Palette
 
@@ -68,5 +69,33 @@ fun GameOverOverlay(game: GameState, onNewRun: () -> Unit) = Scrim {
     Text("Fight ${game.fightIndex + 1} · Run gold ${game.gold}", color = Palette.parchment)
     Button(onClick = onNewRun, modifier = Modifier.fillMaxWidth().height(56.dp)) {
         Text("NEW RUN", fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+fun HelpOverlay(onClose: () -> Unit) = Scrim {
+    Text("COMBOS", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text("Two dice in one slot. Pair: 3+3. Run: 3+4.", fontSize = 13.sp, color = Palette.parchment)
+    val rows = listOf(
+        SlotType.ATTACK to "Pair pierces Shield · Run +${Rules.ATTACK_RUN_BONUS} damage",
+        SlotType.GUARD to "Pair heals ${Rules.GUARD_PAIR_HEAL} · Run +1 Flip",
+        SlotType.EVADE to "Pair +${Rules.EVADE_PAIR_BONUS}% dodge",
+        SlotType.CHARGE to "Pair +${Rules.CHARGE_PAIR_BONUS} · Run +${Rules.CHARGE_RUN_BONUS}",
+    )
+    rows.forEach { (slot, text) ->
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text(slot.title, fontWeight = FontWeight.Black, color = Palette.slot(slot))
+                Text(text, fontSize = 14.sp)
+            }
+        }
+    }
+    Text(
+        "Parry: Guard dice equal the hit. Dodge: (Evade total − speed) × ${Rules.EVADE_PERCENT_PER_PIP}%. " +
+            "Flip: turns a tray die to its opposite face. A full Charge meter stuns.",
+        fontSize = 13.sp, color = Palette.parchment,
+    )
+    Button(onClick = onClose, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text("BACK TO THE FIGHT", fontWeight = FontWeight.Black)
     }
 }

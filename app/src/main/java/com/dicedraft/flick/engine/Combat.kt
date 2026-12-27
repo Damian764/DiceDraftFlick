@@ -28,6 +28,8 @@ data class Preview(
     val incoming: Int,
     val parry: Boolean,
     val damageTaken: Int,
+    /** HP the enemy loses this turn, if any dodge fails. */
+    val damageDealt: Int,
 )
 
 /** Pure turn maths. END TURN and the live preview both use it, so they always agree. */
@@ -213,6 +215,7 @@ object Combat {
             incoming = incomingDamage(state),
             parry = isParry(state),
             damageTaken = state.playerHp - outcome.playerHp,
+            damageDealt = state.enemy.hp - outcome.enemyHp,
         )
     }
 }

@@ -2,7 +2,10 @@ package com.dicedraft.flick
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.SaveCodec
@@ -25,13 +28,15 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun capture(name: String, state: GameState) {
+    private fun capture(name: String, state: GameState, then: () -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         File(app.filesDir, "run.save").writeText(SaveCodec.encode(state))
         val viewModel = GameViewModel(app)
         compose.mainClock.autoAdvance = false
         compose.setContent { DiceDraftTheme { GameScreen(viewModel) } }
         compose.mainClock.advanceTimeBy(2500)
+        then()
+        compose.mainClock.advanceTimeBy(800)
         compose.onRoot().captureRoboImage("build/screens/$name.png")
     }
 
@@ -45,6 +50,14 @@ class ScreenshotTest {
         GameEngine.reduce(this, Action.Assign(id, slot)).state
 
     @Test fun start() = capture("1-start", drafting())
+
+    @Test fun selected() = capture("6-selected", drafting()) {
+        compose.onNodeWithContentDescription("standard die showing 6").performClick()
+    }
+
+    @Test fun help() = capture("7-help", drafting()) {
+        compose.onNodeWithText("?").performClick()
+    }
 
     @Test fun drafted() = capture(
         "2-drafted",

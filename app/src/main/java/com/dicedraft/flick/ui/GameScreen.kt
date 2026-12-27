@@ -3,9 +3,12 @@ package com.dicedraft.flick.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +18,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +72,7 @@ fun GameScreen(viewModel: GameViewModel) {
     LaunchedEffect(hovered) { if (hovered != null) haptics.tick() }
     val previewState = hovered?.let { slot -> GameEngine.hypothetical(game, drag.dieId!!, slot) } ?: game
     val preview = Combat.preview(previewState)
+    var help by rememberSaveable { mutableStateOf(false) }
 
     fun place(dieId: Int, slot: SlotType): Boolean {
         val ok = viewModel.assign(dieId, slot)
@@ -128,19 +133,33 @@ fun GameScreen(viewModel: GameViewModel) {
                         "WAVE ${game.fightIndex % Rules.WAVES_PER_FLOOR + 1}/${Rules.WAVES_PER_FLOOR}",
                     fontWeight = FontWeight.Black, color = Palette.parchment,
                 )
-                Text("RUN GOLD: ${game.gold}", fontWeight = FontWeight.Black, color = Palette.gold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("RUN GOLD: ${game.gold}", fontWeight = FontWeight.Black, color = Palette.gold)
+                    Text(
+                        "?", fontWeight = FontWeight.Black, color = Palette.night,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(start = 10.dp).size(26.dp)
+                            .background(Palette.parchment, CircleShape)
+                            .clickable(onClickLabel = "Show rules") { help = true }
+                            .padding(top = 2.dp),
+                    )
+                }
             }
 
-            EnemyZone(game, step, preview.incoming, Modifier.weight(0.35f).fillMaxWidth())
+            EnemyZone(game, step, ui.stepNumber, preview, Modifier.weight(0.35f).fillMaxWidth())
 
-            Column(Modifier.weight(0.30f).padding(horizontal = 8.dp)) {
+            Column(Modifier.weight(0.33f).padding(horizontal = 8.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().weight(0.4f),
+                    Modifier.fillMaxWidth().weight(0.3f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HeroArt(Modifier.fillMaxHeight().aspectRatio(1f))
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                        HpBar(step?.playerHp ?: game.playerHp, game.playerMaxHp, step?.playerShield ?: game.playerShield)
+                        HpBar(
+                            step?.playerHp ?: game.playerHp, game.playerMaxHp,
+                            step?.playerShield ?: game.playerShield,
+                            loss = if (drafting) preview.damageTaken else 0,
+                        )
                         val forecast = when {
                             !drafting -> ""
                             preview.parry -> "PARRY ready"
@@ -153,7 +172,7 @@ fun GameScreen(viewModel: GameViewModel) {
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().weight(0.6f).padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth().weight(0.7f).padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     SlotType.entries.forEach { slot ->
@@ -162,6 +181,7 @@ fun GameScreen(viewModel: GameViewModel) {
                             game = game,
                             shown = preview,
                             highlighted = hovered == slot,
+                            inviting = ui.selectedDie?.let { GameEngine.canAssign(game, it, slot) } == true,
                             charge = step?.charge
                                 ?: if (drafting) game.charge + preview.charge else game.charge,
                             drag = drag,
@@ -182,8 +202,8 @@ fun GameScreen(viewModel: GameViewModel) {
                 onEndTurn = { viewModel.endTurn() },
                 canFlip = game.dice.any { it.id == ui.selectedDie && it.slot == null },
                 onFlip = { haptics.thud(); sound.roll(); viewModel.flip() },
-                die = { dieView(it, 56) },
-                modifier = Modifier.weight(0.35f).fillMaxWidth(),
+                die = { die, size -> dieView(die, size.value.toInt()) },
+                modifier = Modifier.weight(0.32f).fillMaxWidth(),
             )
         }
 
@@ -204,6 +224,7 @@ fun GameScreen(viewModel: GameViewModel) {
             Phase.GAME_OVER -> GameOverOverlay(game, viewModel::newRun)
             else -> Unit
         }
+        if (help) HelpOverlay { help = false }
     }
 }
 
