@@ -45,6 +45,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun unassign(dieId: Int) = apply(Action.Unassign(dieId))
     fun reroll() = apply(Action.Reroll)
+
+    /** Keeps the die selected, so it can be placed straight after flipping. */
+    fun flip() {
+        val die = _ui.value.selectedDie ?: return
+        apply(Action.Flip(die))
+        _ui.update { it.copy(selectedDie = die) }
+    }
     fun pickReward(index: Int) = apply(Action.PickReward(index))
 
     fun newRun() {

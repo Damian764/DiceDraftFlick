@@ -24,6 +24,15 @@ object Rules {
     const val THORNS_MAX_FACE = 2
     const val THORNS_DAMAGE = 2
     const val WAVES_PER_FLOOR = 3
+    const val FLIPS_PER_FIGHT = 3
+    const val FLIPS_MAX = 4
+
+    // Combos: two dice in one slot, equal (pair) or one apart (run).
+    const val ATTACK_RUN_BONUS = 4
+    const val GUARD_PAIR_HEAL = 3
+    const val EVADE_PAIR_BONUS = 20
+    const val CHARGE_PAIR_BONUS = 4
+    const val CHARGE_RUN_BONUS = 2
 }
 
 object DiceConfig {
@@ -54,7 +63,8 @@ object RelicConfig {
     )
 }
 
-data class EnemyDef(val name: String, val intents: List<Intent>)
+/** [pattern] is played in order and repeats. */
+data class EnemyDef(val name: String, val pattern: List<Intent>)
 
 data class FightDef(
     val enemy: EnemyId,
@@ -70,44 +80,49 @@ object EnemyConfig {
         EnemyId.GOBLIN to EnemyDef(
             "Goblin Skirmisher",
             listOf(
-                Intent("QUICK SLASH", speed = 4, damage = 8),
-                Intent("HEAVY SWIPE", speed = 2, damage = 13),
-                Intent("GUARDED JAB", speed = 3, damage = 7, shield = 4),
+                Intent("QUICK SLASH", speed = 4, damage = 11),
+                Intent("GUARDED JAB", speed = 3, damage = 10, shield = 6),
+                Intent("CROUCH", damage = 0, interrupt = 11),
+                Intent("AMBUSH", speed = 1, damage = 22),
             ),
         ),
         EnemyId.THORNBACK to EnemyDef(
             "Thornback Golem",
             listOf(
-                Intent("HEAVY SWIPE", speed = 1, damage = 13),
-                Intent("BARK SKIN", speed = 2, damage = 7, shield = 5),
-                Intent("BOULDER SLAM", speed = 0, damage = 14),
+                Intent("BARK SKIN", speed = 2, damage = 10, shield = 8),
+                Intent("QUAKE", damage = 15, undodgeable = true),
+                Intent("RAISE BOULDER", damage = 0, interrupt = 13),
+                Intent("BOULDER SLAM", speed = 0, damage = 27),
+                Intent("HEAVY SWIPE", speed = 1, damage = 18),
             ),
         ),
         EnemyId.JINX to EnemyDef(
             "Jinx Weaver",
             listOf(
-                Intent("SLOT HEX", speed = 3, damage = 8, hex = Hex.LOCK_SLOT),
-                Intent("FLIP CURSE", speed = 2, damage = 10, hex = Hex.FLIP_DIE),
-                Intent("SPITE BOLT", speed = 3, damage = 13),
+                Intent("SLOT HEX", speed = 3, damage = 11, hex = Hex.LOCK_SLOT),
+                Intent("FLIP CURSE", speed = 2, damage = 14, hex = Hex.FLIP_DIE),
+                Intent("WEAVING", damage = 0, interrupt = 12),
+                Intent("DOOM BOLT", speed = 2, damage = 24, unblockable = true),
             ),
         ),
         EnemyId.WARDEN to EnemyDef(
             "Iron Warden",
             listOf(
-                Intent("IRON CLEAVE", speed = 2, damage = 14),
-                Intent("FORTIFY", speed = 3, damage = 8, shield = 7),
-                Intent("EXECUTION", speed = 0, damage = 23),
-                Intent("CHAIN SWEEP", speed = 1, damage = 18),
+                Intent("IRON CLEAVE", speed = 2, damage = 20),
+                Intent("FORTIFY", speed = 3, damage = 11, shield = 9),
+                Intent("CHAIN SWEEP", damage = 21, undodgeable = true),
+                Intent("SHARPEN", damage = 0, interrupt = 18),
+                Intent("EXECUTION", speed = 1, damage = 28, unblockable = true),
             ),
         ),
     )
 
     val run: List<FightDef> = listOf(
-        FightDef(EnemyId.GOBLIN, hp = 42, damageBonus = 0, gold = 20),
-        FightDef(EnemyId.JINX, hp = 49, damageBonus = 0, gold = 25),
-        FightDef(EnemyId.THORNBACK, hp = 63, damageBonus = 0, gold = 45, title = "MINI-BOSS", grantsExtraDie = true),
-        FightDef(EnemyId.GOBLIN, hp = 65, damageBonus = 1, gold = 30),
-        FightDef(EnemyId.JINX, hp = 72, damageBonus = 1, gold = 35),
-        FightDef(EnemyId.WARDEN, hp = 113, damageBonus = 0, gold = 100, title = "BOSS"),
+        FightDef(EnemyId.GOBLIN, hp = 57, damageBonus = 0, gold = 20),
+        FightDef(EnemyId.JINX, hp = 66, damageBonus = 0, gold = 25),
+        FightDef(EnemyId.THORNBACK, hp = 85, damageBonus = 0, gold = 45, title = "MINI-BOSS", grantsExtraDie = true),
+        FightDef(EnemyId.GOBLIN, hp = 88, damageBonus = 1, gold = 30),
+        FightDef(EnemyId.JINX, hp = 97, damageBonus = 1, gold = 35),
+        FightDef(EnemyId.WARDEN, hp = 153, damageBonus = 0, gold = 100, title = "BOSS"),
     )
 }

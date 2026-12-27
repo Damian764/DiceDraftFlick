@@ -17,6 +17,8 @@ enum class EnemyId { GOBLIN, THORNBACK, JINX, WARDEN }
 
 enum class Hex { NONE, LOCK_SLOT, FLIP_DIE }
 
+enum class Combo { PAIR, RUN }
+
 /** [face] is what was rolled, [bonus] comes from relics. */
 data class Die(
     val id: Int,
@@ -36,6 +38,11 @@ data class Intent(
     val hex: Hex = Hex.NONE,
     /** Faster attacks are harder to dodge. */
     val speed: Int = 0,
+    /** Shield does not absorb it and it cannot be parried. */
+    val unblockable: Boolean = false,
+    val undodgeable: Boolean = false,
+    /** Deal this much HP damage this turn to cancel the next move. 0 = not a wind-up. */
+    val interrupt: Int = 0,
 )
 
 data class EnemyState(
@@ -45,6 +52,8 @@ data class EnemyState(
     val maxHp: Int,
     val shield: Int = 0,
     val intent: Intent,
+    /** Position in the enemy's fixed move cycle. */
+    val patternStep: Int = 0,
 )
 
 sealed interface Reward {
@@ -72,6 +81,7 @@ data class GameState(
     /** Quick Hand pool, refilled once per combat. */
     val combatRerolls: Int,
     val lockedSlot: SlotType?,
+    val flips: Int = 0,
     val rewards: List<Reward> = emptyList(),
     /** Phase to enter once the resolve animation finishes. */
     val afterResolve: Phase? = null,
@@ -87,11 +97,12 @@ sealed interface Action {
     data class Assign(val dieId: Int, val slot: SlotType) : Action
     data class Unassign(val dieId: Int) : Action
     data object Reroll : Action
+    data class Flip(val dieId: Int) : Action
     data object EndTurn : Action
     data class PickReward(val index: Int) : Action
 }
 
-enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED }
+enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED, HEAL, INTERRUPT, WIND_UP }
 
 /** One beat of the resolve animation, with the values to show after it. */
 data class ResolveStep(

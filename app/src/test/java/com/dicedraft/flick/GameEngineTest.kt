@@ -65,6 +65,48 @@ class GameEngineTest {
         assertTrue("dodges: $dodges", dodges in 900..1100)
     }
 
+    private fun GameState.both(slot: SlotType) = put(0, slot).put(1, slot)
+
+    @Test fun attackPairPiercesShield() {
+        val base = drafting(3, 3)
+        val s = base.copy(enemy = base.enemy.copy(shield = 5))
+        assertEquals(94, s.both(SlotType.ATTACK).end().enemy.hp)
+    }
+
+    @Test fun attackRunHitsHarder() {
+        assertEquals(11, Combat.slotPower(drafting(3, 4).both(SlotType.ATTACK), SlotType.ATTACK))
+    }
+
+    @Test fun guardPairHealsAndRunGivesFlip() {
+        val hurt = drafting(2, 2, intent = Intent("HIT", 0)).copy(playerHp = 20)
+        assertEquals(23, hurt.both(SlotType.GUARD).end().playerHp)
+        val s = drafting(2, 3)
+        assertEquals(s.flips + 1, s.both(SlotType.GUARD).end().flips)
+    }
+
+    @Test fun flipTurnsDieOverAndCostsACharge() {
+        val s = drafting(2)
+        val after = GameEngine.reduce(s, Action.Flip(0)).state
+        assertEquals(5, after.dice[0].face)
+        assertEquals(s.flips - 1, after.flips)
+    }
+
+    @Test fun enoughDamageInterruptsAndSkipsTheBigHit() {
+        val windUp = Intent("CROUCH", 0, interrupt = 11)
+        assertEquals(2, drafting(6, 5, intent = windUp).both(SlotType.ATTACK).end().enemy.patternStep)
+        assertEquals(1, drafting(6, 2, intent = windUp).both(SlotType.ATTACK).end().enemy.patternStep)
+    }
+
+    @Test fun unblockableIgnoresShield() {
+        val s = drafting(6, 4, intent = Intent("BOLT", 9, unblockable = true)).both(SlotType.GUARD)
+        assertEquals(Rules.PLAYER_HP - 9, s.end().playerHp)
+    }
+
+    @Test fun undodgeableRefusesEvade() {
+        val s = drafting(6, intent = Intent("QUAKE", 9, undodgeable = true))
+        assertFalse(GameEngine.canAssign(s, 0, SlotType.EVADE))
+    }
+
     @Test fun dieCanBePulledBack() {
         val s = drafting(6).put(0, SlotType.ATTACK)
         assertNull(GameEngine.reduce(s, Action.Unassign(0)).state.dice[0].slot)
@@ -93,10 +135,10 @@ class GameEngineTest {
     }
 
     @Test fun fullChargeStunsAndStrikesNextTurn() {
-        var s = drafting(6, 5).copy(charge = Rules.CHARGE_MAX - 10)
+        var s = drafting(6, 4).copy(charge = Rules.CHARGE_MAX - 10)
             .put(0, SlotType.CHARGE).put(1, SlotType.CHARGE).end()
         assertTrue(s.heavyStrikeReady)
-        assertEquals(1, s.charge)
+        assertEquals(0, s.charge)
         s = GameEngine.reduce(s, Action.Advance).state // NEXT_TURN
         s = GameEngine.reduce(s, Action.Advance).state // TELEGRAPH
         assertTrue(s.enemyStunned)

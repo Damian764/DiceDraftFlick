@@ -2,6 +2,7 @@ package com.dicedraft.flick.engine
 
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.model.*
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -13,6 +14,8 @@ data class Outcome(
     val enemyShield: Int,
     val charge: Int,
     val heavyStrikeReady: Boolean,
+    val interrupted: Boolean,
+    val flips: Int,
 )
 
 /** What the current draft would do, assuming any dodge fails. Used by the live preview. */
@@ -30,7 +33,17 @@ data class Preview(
 /** Pure turn maths. END TURN and the live preview both use it, so they always agree. */
 object Combat {
 
-    /** Total a slot produces, including Heavy Metal and Double Down. */
+    fun combo(state: GameState, slot: SlotType): Combo? {
+        val dice = state.diceIn(slot)
+        if (dice.size != 2) return null
+        return when (abs(dice[0].value - dice[1].value)) {
+            0 -> Combo.PAIR
+            1 -> Combo.RUN
+            else -> null
+        }
+    }
+
+    /** Total a slot produces, including relics and combo bonuses. */
     fun slotPower(state: GameState, slot: SlotType): Int {
         val dice = state.diceIn(slot)
         fun power(d: Die): Int {
@@ -38,10 +51,19 @@ object Combat {
                 RelicId.HEAVY_METAL in state.relics && d.value >= Rules.HEAVY_METAL_MIN
             return d.value + if (metal) Rules.HEAVY_METAL_BONUS else 0
         }
-        val base = dice.sumOf(::power)
-        val pair = dice.size == 2 && dice[0].value == dice[1].value
-        return if (pair && RelicId.DOUBLE_DOWN in state.relics) base * 2 else base
+        val combo = combo(state, slot)
+        var total = dice.sumOf(::power)
+        if (combo == Combo.PAIR && RelicId.DOUBLE_DOWN in state.relics) total *= 2
+        return total + when {
+            slot == SlotType.ATTACK && combo == Combo.RUN -> Rules.ATTACK_RUN_BONUS
+            slot == SlotType.CHARGE && combo == Combo.PAIR -> Rules.CHARGE_PAIR_BONUS
+            slot == SlotType.CHARGE && combo == Combo.RUN -> Rules.CHARGE_RUN_BONUS
+            else -> 0
+        }
     }
+
+    fun canDodge(state: GameState): Boolean =
+        !state.enemyStunned && !state.enemy.intent.undodgeable && state.enemy.intent.damage > 0
 
     fun incomingDamage(state: GameState): Int {
         if (state.enemyStunned) return 0
@@ -50,15 +72,16 @@ object Combat {
     }
 
     fun dodgeChance(state: GameState): Int {
-        if (state.enemyStunned || state.diceIn(SlotType.EVADE).isEmpty()) return 0
+        if (!canDodge(state) || state.diceIn(SlotType.EVADE).isEmpty()) return 0
         val margin = slotPower(state, SlotType.EVADE) - state.enemy.intent.speed
-        return (margin * Rules.EVADE_PERCENT_PER_PIP).coerceIn(0, Rules.EVADE_MAX_PERCENT)
+        val pair = if (combo(state, SlotType.EVADE) == Combo.PAIR) Rules.EVADE_PAIR_BONUS else 0
+        return (margin * Rules.EVADE_PERCENT_PER_PIP + pair).coerceIn(0, Rules.EVADE_MAX_PERCENT)
     }
 
     /** Parry compares the printed values of the Guard dice with the incoming hit. */
     fun isParry(state: GameState): Boolean {
         val incoming = incomingDamage(state)
-        return incoming > 0 && state.diceIn(SlotType.GUARD).sumOf { it.value } == incoming
+        return !state.enemy.intent.unblockable && incoming > 0 && state.diceIn(SlotType.GUARD).sumOf { it.value } == incoming
     }
 
     /** [dodged] is the result of the dodge roll, which the engine makes. */
@@ -69,6 +92,8 @@ object Combat {
         var enemyShield = state.enemy.shield
         var charge = state.charge
         var ready = false
+        var interrupted = false
+        var flips = state.flips
         val steps = mutableListOf<ResolveStep>()
 
         fun step(kind: StepKind, text: String, onEnemy: Boolean) {
@@ -81,10 +106,22 @@ object Combat {
             enemyHp = max(0, enemyHp - (amount - blocked))
         }
 
+        val intent = state.enemy.intent
         val attack = slotPower(state, SlotType.ATTACK)
         if (attack > 0) {
-            hitEnemy(attack)
-            step(StepKind.ATTACK, "-$attack", onEnemy = true)
+            val before = enemyHp
+            // A pair in Attack goes straight through shield.
+            if (combo(state, SlotType.ATTACK) == Combo.PAIR) {
+                enemyHp = max(0, enemyHp - attack)
+                step(StepKind.ATTACK, "PIERCE -$attack", onEnemy = true)
+            } else {
+                hitEnemy(attack)
+                step(StepKind.ATTACK, "-$attack", onEnemy = true)
+            }
+            if (intent.interrupt > 0 && enemyHp > 0 && before - enemyHp >= intent.interrupt) {
+                interrupted = true
+                step(StepKind.INTERRUPT, "INTERRUPTED!", onEnemy = true)
+            }
             if (state.enemy.id == EnemyId.THORNBACK) {
                 val low = state.diceIn(SlotType.ATTACK).count { it.value <= Rules.THORNS_MAX_FACE }
                 if (low > 0) {
@@ -99,6 +136,20 @@ object Combat {
         if (guard > 0) {
             shield += guard
             step(StepKind.GUARD, "+$guard SHIELD", onEnemy = false)
+        }
+        when (combo(state, SlotType.GUARD)) {
+            Combo.PAIR -> if (hp > 0) {
+                val heal = min(Rules.GUARD_PAIR_HEAL, state.playerMaxHp - hp)
+                if (heal > 0) {
+                    hp += heal
+                    step(StepKind.HEAL, "+$heal HP", onEnemy = false)
+                }
+            }
+            Combo.RUN -> if (flips < Rules.FLIPS_MAX) {
+                flips++
+                step(StepKind.HEAL, "+1 FLIP", onEnemy = false)
+            }
+            null -> Unit
         }
 
         val gained = slotPower(state, SlotType.CHARGE)
@@ -125,6 +176,8 @@ object Combat {
             enemyShield = if (state.enemyStunned) 0 else state.enemy.intent.shield
             when {
                 state.enemyStunned -> step(StepKind.STUNNED, "STUNNED", onEnemy = true)
+                intent.damage == 0 ->
+                    if (!interrupted) step(StepKind.WIND_UP, "${intent.name}...", onEnemy = true)
                 isParry(state) -> {
                     val reflect =
                         if (RelicId.SPIKED_SHIELD in state.relics) incoming else incoming / 2
@@ -137,7 +190,7 @@ object Combat {
                     if (state.diceIn(SlotType.EVADE).isNotEmpty()) {
                         step(StepKind.EVADE, "TOO SLOW!", onEnemy = false)
                     }
-                    val blocked = min(shield, incoming)
+                    val blocked = if (intent.unblockable) 0 else min(shield, incoming)
                     shield -= blocked
                     hp = max(0, hp - (incoming - blocked))
                     val text = if (incoming - blocked > 0) "-${incoming - blocked}" else "BLOCKED"
@@ -147,7 +200,7 @@ object Combat {
         }
 
         shield = if (RelicId.MOMENTUM in state.relics) min(shield, Rules.MOMENTUM_CAP) else 0
-        return Outcome(steps, hp, shield, enemyHp, enemyShield, charge, ready)
+        return Outcome(steps, hp, shield, enemyHp, enemyShield, charge, ready, interrupted, flips)
     }
 
     fun preview(state: GameState): Preview {

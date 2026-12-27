@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 15 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 22 engine tests, builds the debug APK and publishes
 it under Releases on each push. The screens have no automated tests.
 
 ## Layout
@@ -30,7 +30,15 @@ it under Releases on each push. The screens have no automated tests.
 - The mini-boss grants a fifth die. You heal 6 between fights.
 - The run is 2 floors of 3 waves. Gold is a score; there is no shop.
 
-## Difficulty (0.3)
-Evade is a chance: (Evade dice total - attack speed) x 10%, at most 90%.
-The Charge meter holds 20, you heal 6 between fights.
+## Turn rules (0.4)
+- Enemies play a fixed move cycle, and the next move is shown.
+- Wind-up moves deal no damage. Deal the shown amount that turn to cancel the big hit after it.
+- Some hits are unblockable (no Shield or Parry), others cannot be dodged.
+- Combos (two dice in a slot). Attack: pair pierces Shield, run +4. Guard: pair heals 3,
+  run gives +1 Flip. Evade: pair +20%. Charge: pair +4, run +2.
+- Flip turns a tray die to its opposite face, 3 times per fight.
+
+## Difficulty
+Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.
+The Charge meter holds 20 and you heal 6 between fights.
 All values are in `config/Balance.kt`.

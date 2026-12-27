@@ -167,6 +167,7 @@ fun GameScreen(viewModel: GameViewModel) {
                             drag = drag,
                             onClick = { ui.selectedDie?.let { place(it, slot) } },
                             die = { dieView(it, 34) },
+                            combo = Combat.combo(previewState, slot),
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -179,6 +180,8 @@ fun GameScreen(viewModel: GameViewModel) {
                 onBounceDone = { bounce = null },
                 onReroll = { haptics.thud(); sound.roll(); viewModel.reroll() },
                 onEndTurn = { viewModel.endTurn() },
+                canFlip = game.dice.any { it.id == ui.selectedDie && it.slot == null },
+                onFlip = { haptics.thud(); sound.roll(); viewModel.flip() },
                 die = { dieView(it, 56) },
                 modifier = Modifier.weight(0.35f).fillMaxWidth(),
             )
@@ -209,9 +212,9 @@ private fun BoxScope.FloatingText(step: ResolveStep, number: Int) {
     val rise = remember(number) { Animatable(0f) }
     LaunchedEffect(number) { rise.animateTo(1f, tween(600)) }
     val color = when (step.kind) {
-        StepKind.GUARD -> Palette.shield
+        StepKind.GUARD, StepKind.HEAL -> Palette.shield
         StepKind.CHARGE, StepKind.STUNNED -> Palette.charge
-        StepKind.EVADE, StepKind.DODGE, StepKind.PARRY -> Palette.gold
+        StepKind.EVADE, StepKind.DODGE, StepKind.PARRY, StepKind.INTERRUPT -> Palette.gold
         else -> Palette.blood
     }
     Text(

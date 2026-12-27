@@ -28,6 +28,7 @@ object GameEngine {
         is Action.Assign -> Transition(assign(state, action.dieId, action.slot))
         is Action.Unassign -> Transition(unassign(state, action.dieId))
         Action.Reroll -> Transition(reroll(state))
+        is Action.Flip -> Transition(flip(state, action.dieId))
         Action.EndTurn -> endTurn(state)
         is Action.PickReward -> Transition(pickReward(state, action.index))
     }
@@ -36,6 +37,7 @@ object GameEngine {
         if (state.phase != Phase.DRAFTING || slot == state.lockedSlot) return false
         val die = state.dice.find { it.id == dieId } ?: return false
         if (die.slot == slot) return false
+        if (slot == SlotType.EVADE && !Combat.canDodge(state)) return false
         return state.diceIn(slot).size < slot.capacity
     }
 
@@ -68,7 +70,8 @@ object GameEngine {
             fightIndex = index, turn = 1, playerShield = 0, charge = 0,
             heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(),
             combatRerolls = if (RelicId.QUICK_HAND in state.relics) Rules.QUICK_HAND_REROLLS else 0,
-            enemy = EnemyState(fight.enemy, def.name, fight.hp, fight.hp, 0, def.intents.first()),
+            enemy = EnemyState(fight.enemy, def.name, fight.hp, fight.hp, 0, def.pattern.first()),
+            flips = Rules.FLIPS_PER_FIGHT,
         )
         return telegraph(fresh)
     }
@@ -82,7 +85,7 @@ object GameEngine {
         val intent = if (stunned) {
             Intent("STUNNED", 0)
         } else {
-            rng.pick(def.intents).let { it.copy(damage = it.damage + fight.damageBonus) }
+            scaled(def.pattern[state.enemy.patternStep % def.pattern.size], fight)
         }
         val locked = if (intent.hex == Hex.LOCK_SLOT) rng.pick(SlotType.entries) else null
         return state.copy(
@@ -95,6 +98,25 @@ object GameEngine {
             turnRerolls = Rules.REROLLS_PER_TURN,
             dice = state.dice.map { it.copy(slot = null, bonus = 0, hexed = false) },
         )
+    }
+
+    private fun scaled(intent: Intent, fight: FightDef): Intent =
+        if (intent.damage == 0) intent else intent.copy(damage = intent.damage + fight.damageBonus)
+
+    /** The move that follows the current one if it is not interrupted. */
+    fun nextIntent(state: GameState): Intent {
+        val pattern = EnemyConfig.all.getValue(state.enemy.id).pattern
+        val ahead = if (state.enemyStunned) 0 else 1
+        val next = pattern[(state.enemy.patternStep + ahead) % pattern.size]
+        return scaled(next, EnemyConfig.run[state.fightIndex])
+    }
+
+    /** Turns a tray die to its opposite face (a 2 becomes a 5). */
+    private fun flip(state: GameState, dieId: Int): GameState {
+        if (state.phase != Phase.DRAFTING || state.flips <= 0) return state
+        val die = state.dice.find { it.id == dieId && it.slot == null } ?: return state
+        val turned = die.copy(face = 7 - die.face, hexed = false)
+        return state.copy(flips = state.flips - 1, dice = state.dice.map { if (it.id == dieId) turned else it })
     }
 
     private fun roll(state: GameState): GameState {
@@ -145,7 +167,14 @@ object GameEngine {
             playerShield = o.playerShield,
             charge = o.charge,
             heavyStrikeReady = o.heavyStrikeReady,
-            enemy = state.enemy.copy(hp = o.enemyHp, shield = o.enemyShield),
+            flips = o.flips,
+            enemy = state.enemy.copy(
+                hp = o.enemyHp,
+                shield = o.enemyShield,
+                // A stun delays the pattern; an interrupt skips the move being wound up.
+                patternStep = state.enemy.patternStep +
+                    if (state.enemyStunned) 0 else if (o.interrupted) 2 else 1,
+            ),
         )
         next = when {
             o.playerHp <= 0 -> next.copy(afterResolve = Phase.GAME_OVER)

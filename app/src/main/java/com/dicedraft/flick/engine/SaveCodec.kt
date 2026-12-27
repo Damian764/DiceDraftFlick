@@ -7,7 +7,7 @@ import java.util.Properties
 
 /** GameState <-> text. No Android types, so it is unit-testable on the JVM. */
 object SaveCodec {
-    private const val VERSION = "2"
+    private const val VERSION = "3"
 
     fun encode(s: GameState): String {
         val p = Properties()
@@ -22,6 +22,8 @@ object SaveCodec {
         put("enemyMaxHp", s.enemy.maxHp); put("enemyShield", s.enemy.shield)
         put("intent", s.enemy.intent.name); put("intentDmg", s.enemy.intent.damage)
         put("intentShield", s.enemy.intent.shield); put("intentHex", s.enemy.intent.hex); put("intentSpeed", s.enemy.intent.speed)
+        put("unblockable", s.enemy.intent.unblockable); put("undodgeable", s.enemy.intent.undodgeable)
+        put("interrupt", s.enemy.intent.interrupt); put("pattern", s.enemy.patternStep); put("flips", s.flips)
         put("dice", s.dice.joinToString(";") {
             "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed}"
         })
@@ -60,7 +62,11 @@ object SaveCodec {
             enemy = EnemyState(
                 EnemyId.valueOf(str("enemy")), str("enemyName"), int("enemyHp"), int("enemyMaxHp"),
                 int("enemyShield"),
-                Intent(str("intent"), int("intentDmg"), int("intentShield"), Hex.valueOf(str("intentHex")), int("intentSpeed")),
+                Intent(
+                    str("intent"), int("intentDmg"), int("intentShield"), Hex.valueOf(str("intentHex")), int("intentSpeed"),
+                    str("unblockable").toBoolean(), str("undodgeable").toBoolean(), int("interrupt"),
+                ),
+                int("pattern"),
             ),
             dice = list("dice", ';').map { row ->
                 val f = row.split(',')
@@ -72,6 +78,7 @@ object SaveCodec {
             relics = list("relics", ',').map { RelicId.valueOf(it) }.toSet(),
             turnRerolls = int("turnRerolls"),
             combatRerolls = int("combatRerolls"),
+            flips = int("flips"),
             lockedSlot = p.getProperty("locked")?.let { SlotType.valueOf(it) },
             rewards = list("rewards", ',').map {
                 val name = it.substring(2)

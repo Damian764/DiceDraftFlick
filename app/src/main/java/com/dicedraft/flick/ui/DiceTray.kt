@@ -76,6 +76,8 @@ fun DiceTray(
     onBounceDone: () -> Unit,
     onReroll: () -> Unit,
     onEndTurn: () -> Unit,
+    canFlip: Boolean,
+    onFlip: () -> Unit,
     die: @Composable (Die) -> Unit,
     modifier: Modifier,
 ) {
@@ -116,7 +118,13 @@ fun DiceTray(
                 enabled = drafting && game.rerollsLeft > 0 && game.dice.any { it.slot == null },
                 colors = ButtonDefaults.buttonColors(containerColor = Palette.gold),
                 modifier = Modifier.height(48.dp),
-            ) { Text("REROLL [${game.rerollsLeft} left]", fontWeight = FontWeight.Black) }
+            ) { Text("REROLL ${game.rerollsLeft}", fontWeight = FontWeight.Black) }
+            Button(
+                onClick = onFlip,
+                enabled = drafting && canFlip && game.flips > 0,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.charge),
+                modifier = Modifier.height(48.dp),
+            ) { Text("FLIP ${game.flips}", fontWeight = FontWeight.Black) }
             Button(
                 onClick = onEndTurn,
                 enabled = drafting,
