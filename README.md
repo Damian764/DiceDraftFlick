@@ -10,7 +10,8 @@ Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 **Status:** GitHub Actions runs the 22 engine tests, builds the debug APK and publishes
-it under Releases on each push. The screens have no automated tests.
+it under Releases on each push to `main`. It also renders screenshots of the screen
+(`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
 ## Layout
     model/     state, actions, events

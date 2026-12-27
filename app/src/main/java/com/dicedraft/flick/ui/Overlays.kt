@@ -27,7 +27,7 @@ import com.dicedraft.flick.ui.theme.Palette
 @Composable
 private fun Scrim(content: @Composable ColumnScope.() -> Unit) {
     Box(
-        Modifier.fillMaxSize().background(Color(0xE6000000))
+        Modifier.fillMaxSize().background(Color(0xF2000000))
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -54,6 +54,14 @@ fun RewardOverlay(rewards: List<Reward>, onPick: (Int) -> Unit) = Scrim {
             Column(Modifier.padding(16.dp)) {
                 Text(title, fontWeight = FontWeight.Black, fontSize = 17.sp)
                 Text(description, fontSize = 14.sp)
+                // Show every face of a new die.
+                if (reward is Reward.NewDie) {
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DiceConfig.faces.getValue(reward.type).forEachIndexed { i, face ->
+                            DieFace(Die(i, reward.type, face), 32.dp)
+                        }
+                    }
+                }
             }
         }
     }
