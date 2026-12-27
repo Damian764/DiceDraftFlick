@@ -1,10 +1,13 @@
 package com.dicedraft.flick
 
 import com.dicedraft.flick.config.EnemyConfig
+import com.dicedraft.flick.config.MapConfig
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.MapGen
 import com.dicedraft.flick.engine.SaveCodec
+import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.model.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -131,31 +134,62 @@ class GameEngineTest {
         assertEquals(35, s.both(SlotType.ATTACK).end().enemy.hp)
     }
 
-    private fun atPath(fight: Int): GameState {
-        val base = drafting(6).copy(fightIndex = fight)
+    private fun atPath(seed: String): GameState {
+        val base = drafting(6).copy(seed = seed)
         val won = base.copy(enemy = base.enemy.copy(hp = 1)).put(0, SlotType.ATTACK).end()
         val reward = GameEngine.reduce(won, Action.Advance).state
         return GameEngine.reduce(reward, Action.PickReward(0)).state
     }
 
-    @Test fun pathOffersAnEliteThatIsTougher() {
-        val s = atPath(0)
-        assertEquals(listOf(PathKind.FIGHT, PathKind.ELITE), s.paths.map { it.kind })
-        val elite = GameEngine.reduce(s, Action.PickPath(1)).state
-        assertTrue(elite.elite)
-        assertEquals(s.paths[1].enemy, elite.enemy.id)
-        assertEquals(1, elite.fightIndex)
+    @Test fun sameSeedSameMapAndDifferentSeedsDiffer() {
+        assertEquals(MapGen.map("ABC"), MapGen.map("ABC"))
+        assertTrue((1..20).map { MapGen.map("S$it") }.distinct().size > 15)
     }
 
-    @Test fun campBeforeMiniBossAndRelicNeedsGold() {
-        val s = atPath(1)
-        assertEquals(listOf(PathKind.REST, PathKind.TRAIN, PathKind.BUY), s.paths.map { it.kind })
-        val poor = s.copy(gold = 0)
-        assertEquals(poor, GameEngine.reduce(poor, Action.PickPath(2)).state)
-        val rich = GameEngine.reduce(s.copy(gold = 100), Action.PickPath(2)).state
-        assertEquals(40, rich.gold)
-        assertEquals(EnemyId.THORNBACK, rich.enemy.id)
-        assertEquals(Rules.FLIPS_PER_FIGHT + 1, GameEngine.reduce(s, Action.PickPath(1)).state.flips)
+    @Test fun mapsHaveNoDeadEndsAndNoCrossings() {
+        for (n in 1..300) {
+            val map = MapGen.map("M$n")
+            assertEquals(6, MapConfig.rows.count { it != RowType.CAMP })
+            for (row in 0 until map.lastIndex) {
+                assertTrue(map[row].all { it.next.isNotEmpty() })
+                assertEquals(map[row + 1].indices.toSet(), map[row].flatMap { it.next }.toSet())
+                map[row].zipWithNext { left, right -> assertTrue(left.next.max() <= right.next.min()) }
+            }
+        }
+    }
+
+    @Test fun pickingAFightNodeStartsThatFight() {
+        val s = atPath("PATHS")
+        assertEquals(Phase.PATH, s.phase)
+        val index = GameEngine.choices(s).indexOfFirst { it.kind.isFight }
+        val node = GameEngine.choices(s)[index]
+        val next = GameEngine.reduce(s, Action.PickPath(index)).state
+        assertEquals(node.enemy, next.enemy.id)
+        assertEquals(node.kind == NodeKind.ELITE, next.elite)
+        assertEquals(1, next.fightIndex)
+        assertEquals(1, next.row)
+    }
+
+    @Test fun rerollsDoNotChangeLaterTurns() {
+        fun drafted(): GameState {
+            var s = GameEngine.newRun("SAME")
+            repeat(2) { s = GameEngine.reduce(s, Action.Advance).state }
+            return s
+        }
+        fun nextRoll(start: GameState): List<Int> {
+            var s = start.end()
+            repeat(4) { s = GameEngine.reduce(s, Action.Advance).state }
+            return s.dice.map { it.face }
+        }
+        assertEquals(nextRoll(drafted()), nextRoll(GameEngine.reduce(drafted(), Action.Reroll).state))
+    }
+
+    @Test fun skippingAFightForLootStillEndsOnTheFinalBoss() {
+        assertEquals(EnemyConfig.run.lastIndex, MapConfig.fightNumber(MapConfig.rows.lastIndex))
+    }
+
+    @Test fun typedSeedsAreCleaned() {
+        assertEquals("ABC123", Seeds.clean(" abc-123 "))
     }
 
     @Test fun dieCanBePulledBack() {
@@ -236,13 +270,15 @@ class GameEngineTest {
             val action = when (s.phase) {
                 Phase.DRAFTING -> { s = draft(s); Action.EndTurn }
                 Phase.REWARD -> Action.PickReward(0)
-                Phase.PATH -> Action.PickPath(0)
+                Phase.PATH -> Action.PickPath(
+                    GameEngine.choices(s).indexOfFirst { GameEngine.canTake(s, it) },
+                )
                 Phase.GAME_OVER -> return s
                 else -> Action.Advance
             }
             s = GameEngine.reduce(s, action).state
         }
-        fail("run did not finish, seed $seed")
+        fail("run did not finish, seed $seed ${s.phase} row=${s.row} col=${s.col} turn=${s.turn} hp=${s.playerHp} ${s.enemy} rewards=${s.rewards} dice=${s.dice}")
         return s
     }
 

@@ -7,7 +7,7 @@ import java.util.Properties
 
 /** GameState <-> text. No Android types, so it is unit-testable on the JVM. */
 object SaveCodec {
-    private const val VERSION = "4"
+    private const val VERSION = "5"
 
     fun encode(s: GameState): String {
         val p = Properties()
@@ -25,7 +25,7 @@ object SaveCodec {
         put("unblockable", s.enemy.intent.unblockable); put("undodgeable", s.enemy.intent.undodgeable)
         put("interrupt", s.enemy.intent.interrupt); put("pattern", s.enemy.patternStep); put("flips", s.flips)
         put("heal", s.enemy.intent.heal); put("elite", s.elite); put("flipBonus", s.flipBonus)
-        put("paths", s.paths.joinToString(",") { "${it.kind}:${it.enemy}" })
+        put("seed", s.seed); put("row", s.row); put("col", s.col)
         put("dice", s.dice.joinToString(";") {
             "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen}"
         })
@@ -83,10 +83,9 @@ object SaveCodec {
             flips = int("flips"),
             elite = str("elite").toBoolean(),
             flipBonus = int("flipBonus"),
-            paths = list("paths", ',').map {
-                val (kind, enemy) = it.split(':')
-                PathOption(PathKind.valueOf(kind), EnemyId.valueOf(enemy))
-            },
+            seed = str("seed"),
+            row = int("row"),
+            col = int("col"),
             lockedSlot = p.getProperty("locked")?.let { SlotType.valueOf(it) },
             rewards = list("rewards", ',').map {
                 val name = it.substring(2)

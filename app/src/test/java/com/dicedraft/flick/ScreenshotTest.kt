@@ -59,21 +59,18 @@ class ScreenshotTest {
         compose.onNodeWithText("?").performClick()
     }
 
-    @Test fun path() = capture(
-        "8-path",
-        drafting().copy(
-            phase = Phase.PATH,
-            paths = listOf(PathOption(PathKind.FIGHT, EnemyId.OOZE), PathOption(PathKind.ELITE, EnemyId.GARGOYLE)),
-        ),
-    )
+    @Test fun path() = capture("8-map-choose", drafting().copy(phase = Phase.PATH)) {
+        compose.onNodeWithContentDescription("map 1 0").performClick()
+    }
 
-    @Test fun camp() = capture(
-        "9-camp",
-        drafting().copy(
-            phase = Phase.PATH, gold = 45,
-            paths = listOf(PathKind.REST, PathKind.TRAIN, PathKind.BUY).map { PathOption(it, EnemyId.THORNBACK) },
-        ),
-    )
+    @Test fun mapDuringFight() = capture("9-map-seed", drafting()) {
+        compose.onNodeWithText("MAP").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("SEED / NEW RUN").performClick()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallMap() = capture("12-map-small", drafting().copy(phase = Phase.PATH))
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun thief() {

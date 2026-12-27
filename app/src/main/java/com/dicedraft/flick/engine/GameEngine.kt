@@ -11,11 +11,13 @@ import kotlin.math.min
  */
 object GameEngine {
 
-    fun newRun(seed: Long): GameState {
+    fun newRun(seed: Long): GameState = newRun(seed.toString())
+
+    fun newRun(seed: String): GameState {
         val dice = List(Rules.STARTING_DICE) { Die(it, DieType.STANDARD) }
         val placeholder = EnemyState(EnemyId.GOBLIN, "", 1, 1, 0, Intent("", 0))
         val blank = GameState(
-            rngState = seed, phase = Phase.TELEGRAPH, fightIndex = 0, turn = 1, gold = 0,
+            rngState = 0, seed = seed, phase = Phase.TELEGRAPH, fightIndex = 0, turn = 1, gold = 0,
             playerHp = Rules.PLAYER_HP, playerMaxHp = Rules.PLAYER_HP, playerShield = 0,
             charge = 0, heavyStrikeReady = false, enemyStunned = false, enemy = placeholder,
             dice = dice, relics = emptySet(), turnRerolls = 0, combatRerolls = 0, lockedSlot = null,
@@ -74,7 +76,7 @@ object GameEngine {
         if (elite) hp = hp * Rules.ELITE_HP_PERCENT / 100
         val fresh = state.copy(
             fightIndex = index, turn = 1, playerShield = 0, charge = 0, elite = elite,
-            heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(), paths = emptyList(),
+            heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(),
             combatRerolls = if (RelicId.QUICK_HAND in state.relics) Rules.QUICK_HAND_REROLLS else 0,
             enemy = EnemyState(id, def.name, hp, hp, 0, def.pattern.first()),
             flips = Rules.FLIPS_PER_FIGHT + state.flipBonus,
@@ -84,7 +86,7 @@ object GameEngine {
 
     /** The enemy locks in its action and last turn's dice are cleared. */
     private fun telegraph(state: GameState): GameState {
-        val rng = Rng(state.rngState)
+        val rng = Rng(Seeds.mix(state.seed, state.row, state.col, state.turn))
         val def = EnemyConfig.all.getValue(state.enemy.id)
         val stunned = state.heavyStrikeReady
         val intent = if (stunned) {
@@ -220,7 +222,7 @@ object GameEngine {
             }
             RelicId.entries.filter { it !in paid.relics }.forEach { add(Reward.NewRelic(it)) }
         }
-        val rng = Rng(paid.rngState)
+        val rng = Rng(Seeds.mix(paid.seed, paid.row, paid.col, -1))
         return paid.copy(
             dice = dice,
             rewards = rng.shuffled(pool).take(3),
@@ -242,44 +244,42 @@ object GameEngine {
         val healed = chosen.copy(
             playerHp = min(chosen.playerMaxHp, chosen.playerHp + Rules.HEAL_BETWEEN_FIGHTS),
         )
-        return offerPaths(healed)
+        return healed.copy(phase = Phase.PATH, rewards = emptyList())
     }
 
-    /** Two enemies to choose from, or a camp before the mini-boss and boss. */
-    private fun offerPaths(state: GameState): GameState {
-        val next = state.fightIndex + 1
-        val rng = Rng(state.rngState)
-        val options = if (next in EnemyConfig.roamingFights) {
-            val enemies = rng.shuffled(EnemyConfig.roaming.filter { it != state.enemy.id }).take(2)
-            listOf(PathOption(PathKind.FIGHT, enemies[0]), PathOption(PathKind.ELITE, enemies[1]))
-        } else {
-            val boss = EnemyConfig.run[next].enemy
-            listOf(PathKind.REST, PathKind.TRAIN, PathKind.BUY).map { PathOption(it, boss) }
-        }
-        return state.copy(rngState = rng.state, phase = Phase.PATH, rewards = emptyList(), paths = options)
+    /** The map nodes that can be entered next. */
+    fun choices(state: GameState): List<MapNode> {
+        val map = MapGen.map(state.seed)
+        val next = map.getOrNull(state.row + 1) ?: return emptyList()
+        return map[state.row][state.col].next.map { next[it] }
     }
 
-    fun canTake(state: GameState, option: PathOption): Boolean = option.kind != PathKind.BUY ||
-        (state.gold >= Rules.RELIC_PRICE && state.relics.size < RelicId.entries.size)
+    fun canAfford(state: GameState): Boolean =
+        state.gold >= Rules.RELIC_PRICE && state.relics.size < RelicId.entries.size
+
+    /** A shop you cannot use is closed, unless there is no other way forward. */
+    fun canTake(state: GameState, node: MapNode): Boolean =
+        node.kind != NodeKind.SHOP || canAfford(state) || choices(state).all { it.kind == NodeKind.SHOP }
 
     private fun pickPath(state: GameState, index: Int): GameState {
         if (state.phase != Phase.PATH) return state
-        val option = state.paths.getOrNull(index) ?: return state
-        if (!canTake(state, option)) return state
-        val ready = when (option.kind) {
-            PathKind.FIGHT, PathKind.ELITE -> state
-            PathKind.REST -> state.copy(playerHp = min(state.playerMaxHp, state.playerHp + Rules.REST_HEAL))
-            PathKind.TRAIN -> state.copy(flipBonus = state.flipBonus + 1)
-            PathKind.BUY -> {
-                val rng = Rng(state.rngState)
+        val node = choices(state).getOrNull(index) ?: return state
+        if (!canTake(state, node)) return state
+        val moved = state.copy(row = node.row, col = node.col)
+        return when (node.kind) {
+            NodeKind.FIGHT, NodeKind.ELITE, NodeKind.BOSS ->
+                startFight(moved, MapConfig.fightNumber(node.row), node.enemy, node.kind == NodeKind.ELITE)
+            NodeKind.REST -> moved.copy(playerHp = min(state.playerMaxHp, state.playerHp + Rules.REST_HEAL))
+            NodeKind.TRAIN -> moved.copy(flipBonus = state.flipBonus + 1)
+            NodeKind.TREASURE -> moved.copy(
+                gold = state.gold + Rules.TREASURE_GOLD,
+                playerHp = min(state.playerMaxHp, state.playerHp + Rules.TREASURE_HEAL),
+            )
+            NodeKind.SHOP -> if (!canAfford(state)) moved else {
+                val rng = Rng(Seeds.mix(state.seed, node.row, node.col, -2))
                 val relic = rng.pick(RelicId.entries.filter { it !in state.relics })
-                state.copy(
-                    rngState = rng.state,
-                    gold = state.gold - Rules.RELIC_PRICE,
-                    relics = state.relics + relic,
-                )
+                moved.copy(gold = state.gold - Rules.RELIC_PRICE, relics = state.relics + relic)
             }
         }
-        return startFight(ready, state.fightIndex + 1, option.enemy, option.kind == PathKind.ELITE)
     }
 }

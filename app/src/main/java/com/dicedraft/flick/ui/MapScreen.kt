@@ -1,0 +1,213 @@
+package com.dicedraft.flick.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dicedraft.flick.config.EnemyConfig
+import com.dicedraft.flick.config.Rules
+import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.MapGen
+import com.dicedraft.flick.engine.Seeds
+import com.dicedraft.flick.model.*
+import com.dicedraft.flick.ui.theme.Palette
+
+private val ROW = 54.dp
+private val NODE = 46.dp
+
+private fun colorOf(kind: NodeKind) = when (kind) {
+    NodeKind.FIGHT -> Palette.parchment
+    NodeKind.ELITE -> Color(0xFFFF6B4A)
+    NodeKind.BOSS -> Palette.blood
+    NodeKind.REST -> Color(0xFF6FCF7C)
+    NodeKind.TRAIN -> Palette.charge
+    NodeKind.SHOP, NodeKind.TREASURE -> Palette.gold
+}
+
+private fun symbolOf(kind: NodeKind) = when (kind) {
+    NodeKind.REST -> "REST"
+    NodeKind.TRAIN -> "TRAIN"
+    NodeKind.SHOP -> "SHOP"
+    NodeKind.TREASURE -> "LOOT"
+    else -> null
+}
+
+private fun describe(node: MapNode, game: GameState): Pair<String, String> {
+    val enemy = EnemyConfig.all.getValue(node.enemy)
+    return when (node.kind) {
+        NodeKind.FIGHT -> enemy.name to enemy.trait
+        NodeKind.ELITE -> "ELITE ${enemy.name}" to
+            "${enemy.trait} Tougher. Double gold and +${Rules.ELITE_MAX_HP_REWARD} max HP."
+        NodeKind.BOSS -> enemy.name to enemy.trait
+        NodeKind.REST -> "Rest" to "Heal ${Rules.REST_HEAL} HP."
+        NodeKind.TRAIN -> "Train" to "+1 Flip in every fight from now on."
+        NodeKind.SHOP -> "Shop" to if (GameEngine.canAfford(game)) {
+            "Buy a random relic for ${Rules.RELIC_PRICE} gold."
+        } else {
+            "A relic costs ${Rules.RELIC_PRICE} gold."
+        }
+        NodeKind.TREASURE -> "Treasure" to "+${Rules.TREASURE_GOLD} gold and heal ${Rules.TREASURE_HEAL}."
+    }
+}
+
+/** Boss at the top, start at the bottom. */
+@Composable
+private fun RunMap(game: GameState, selected: MapNode?, onSelect: (MapNode) -> Unit) {
+    val map = MapGen.map(game.seed)
+    val open = if (game.phase == Phase.PATH) GameEngine.choices(game) else emptyList()
+    BoxWithConstraints(Modifier.fillMaxWidth().height(ROW * map.size)) {
+        val width = maxWidth
+        fun x(node: MapNode) = width * ((node.col + 1f) / (map[node.row].size + 1f))
+        fun y(node: MapNode) = ROW * (map.size - 1 - node.row) + ROW / 2
+        Canvas(Modifier.matchParentSize()) {
+            map.flatten().forEach { node ->
+                node.next.forEach { col ->
+                    val to = map[node.row + 1][col]
+                    val live = node.row == game.row && node.col == game.col && to in open
+                    drawLine(
+                        if (live) Palette.gold else Color(0x55F4EBD8),
+                        Offset(x(node).toPx(), y(node).toPx()), Offset(x(to).toPx(), y(to).toPx()),
+                        strokeWidth = if (live) 3.dp.toPx() else 1.5.dp.toPx(),
+                    )
+                }
+            }
+        }
+        map.flatten().forEach { node ->
+            val here = node.row == game.row && node.col == game.col
+            val reachable = node in open
+            val color = colorOf(node.kind)
+            Box(
+                Modifier
+                    .offset(x(node) - NODE / 2, y(node) - NODE / 2)
+                    .size(NODE)
+                    .alpha(if (here || reachable || node.row > game.row) 1f else 0.35f)
+                    .background(if (node == selected) Color(0xFF4A3A1C) else Palette.panel, CircleShape)
+                    .border(if (reachable || here) 3.dp else 1.dp, if (here) Palette.gold else color, CircleShape)
+                    .semantics { contentDescription = "map ${node.row} ${node.col}" }
+                    .clickable { onSelect(node) },
+                contentAlignment = Alignment.Center,
+            ) {
+                val symbol = symbolOf(node.kind)
+                if (symbol == null) {
+                    EnemyArt(node.enemy, Modifier.size(36.dp))
+                } else {
+                    Text(symbol, fontSize = 10.sp, fontWeight = FontWeight.Black, color = color)
+                }
+            }
+        }
+    }
+}
+
+/** Seed of this run, and starting another one. [confirm] guards a run in progress. */
+@Composable
+fun SeedPanel(seed: String, confirm: Boolean, onNewRun: (String) -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    var armed by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("SEED  $seed", fontWeight = FontWeight.Black, color = Palette.parchment, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(seed)); copied = true }) {
+                Text(if (copied) "COPIED" else "COPY")
+            }
+        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = Seeds.clean(it); armed = false },
+            label = { Text("Seed (blank = random)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = { if (confirm && !armed) armed = true else onNewRun(typed) },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(
+                when {
+                    armed -> "TAP AGAIN TO ABANDON THIS RUN"
+                    typed.isEmpty() -> "NEW RANDOM RUN"
+                    else -> "PLAY SEED $typed"
+                },
+                fontWeight = FontWeight.Black,
+            )
+        }
+    }
+}
+
+/**
+ * The map. Between fights it is where the next node is chosen; during a fight
+ * it can be opened to plan ahead and to manage seeds.
+ */
+@Composable
+fun MapOverlay(
+    game: GameState,
+    onPick: (Int) -> Unit,
+    onNewRun: (String) -> Unit,
+    onClose: (() -> Unit)?,
+) = Scrim {
+    var selected by remember(game.row, game.col, game.seed) { mutableStateOf<MapNode?>(null) }
+    var seeds by remember { mutableStateOf(false) }
+    val choosing = game.phase == Phase.PATH
+    Text(
+        if (choosing) "CHOOSE YOUR PATH" else "MAP",
+        fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold,
+    )
+    Text(
+        "HP ${game.playerHp}/${game.playerMaxHp} · Gold ${game.gold} · Seed ${game.seed}",
+        fontSize = 12.sp, color = Palette.parchment,
+    )
+    RunMap(game, selected) { selected = it }
+
+    val node = selected
+    val index = if (choosing) GameEngine.choices(game).indexOf(node) else -1
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 66.dp)
+            .background(Palette.panel, RoundedCornerShape(12.dp)).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (node == null) {
+            Text("Tap a node to see what is there.", fontSize = 13.sp, color = Palette.parchment)
+        } else {
+            val (title, detail) = describe(node, game)
+            Text(title, fontWeight = FontWeight.Black, color = colorOf(node.kind))
+            Text(detail, fontSize = 13.sp, color = Palette.parchment, textAlign = TextAlign.Center)
+        }
+    }
+    if (choosing) {
+        Button(
+            onClick = { onPick(index) },
+            enabled = node != null && index >= 0 && GameEngine.canTake(game, node),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) { Text("GO", fontWeight = FontWeight.Black) }
+    }
+    if (seeds) {
+        SeedPanel(game.seed, confirm = true, onNewRun = onNewRun)
+    } else {
+        OutlinedButton(onClick = { seeds = true }, modifier = Modifier.fillMaxWidth()) { Text("SEED / NEW RUN") }
+    }
+    if (onClose != null) {
+        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE FIGHT") }
+    }
+}

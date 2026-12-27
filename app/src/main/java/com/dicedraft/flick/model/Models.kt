@@ -60,10 +60,22 @@ data class EnemyState(
     val patternStep: Int = 0,
 )
 
-/** FIGHT and ELITE choose the next enemy. The rest are camp actions before a big fight. */
-enum class PathKind { FIGHT, ELITE, REST, TRAIN, BUY }
+enum class NodeKind {
+    FIGHT, ELITE, BOSS, REST, TRAIN, SHOP, TREASURE;
 
-data class PathOption(val kind: PathKind, val enemy: EnemyId)
+    val isFight: Boolean get() = this == FIGHT || this == ELITE || this == BOSS
+}
+
+enum class RowType { START, MIXED, CAMP, BOSS }
+
+/** [next] holds the columns in the following row that this node leads to. */
+data class MapNode(
+    val row: Int,
+    val col: Int,
+    val kind: NodeKind,
+    val enemy: EnemyId,
+    val next: List<Int> = emptyList(),
+)
 
 sealed interface Reward {
     data class NewDie(val type: DieType) : Reward
@@ -94,7 +106,10 @@ data class GameState(
     val elite: Boolean = false,
     /** Extra Flips per fight, gained by training. */
     val flipBonus: Int = 0,
-    val paths: List<PathOption> = emptyList(),
+    val seed: String = "",
+    /** Current position on the map. */
+    val row: Int = 0,
+    val col: Int = 0,
     val rewards: List<Reward> = emptyList(),
     /** Phase to enter once the resolve animation finishes. */
     val afterResolve: Phase? = null,

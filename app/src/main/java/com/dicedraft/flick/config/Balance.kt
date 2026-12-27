@@ -5,12 +5,15 @@ import com.dicedraft.flick.model.EnemyId
 import com.dicedraft.flick.model.Hex
 import com.dicedraft.flick.model.Intent
 import com.dicedraft.flick.model.RelicId
+import com.dicedraft.flick.model.RowType
 
 object Rules {
     const val PLAYER_HP = 35
     const val HEAL_BETWEEN_FIGHTS = 6
     const val REST_HEAL = 14
     const val RELIC_PRICE = 60
+    const val TREASURE_GOLD = 35
+    const val TREASURE_HEAL = 6
     const val ELITE_HP_PERCENT = 125
     const val ELITE_DAMAGE_BONUS = 2
     const val ELITE_MAX_HP_REWARD = 5
@@ -184,6 +187,17 @@ object EnemyConfig {
         FightDef(EnemyId.JINX, hp = 102, damageBonus = 1, gold = 35),
         FightDef(EnemyId.WARDEN, hp = 161, damageBonus = 0, gold = 100, title = "BOSS"),
     )
-    /** Fights whose enemy the player picks. Before the others they pick a camp action. */
-    val roamingFights = setOf(1, 3, 4)
+}
+
+object MapConfig {
+    /** Bottom to top. Each row with a fight uses the next entry of EnemyConfig.run. */
+    val rows = listOf(
+        RowType.START, RowType.MIXED, RowType.CAMP, RowType.BOSS,
+        RowType.MIXED, RowType.MIXED, RowType.CAMP, RowType.BOSS,
+    )
+    /** Which entry of EnemyConfig.run a row uses: camp rows do not count. */
+    fun fightNumber(row: Int): Int = rows.take(row).count { it != RowType.CAMP }
+
+    const val ELITE_PERCENT = 45
+    const val TREASURE_PERCENT = 20
 }

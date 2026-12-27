@@ -73,6 +73,7 @@ fun GameScreen(viewModel: GameViewModel) {
     val previewState = hovered?.let { slot -> GameEngine.hypothetical(game, drag.dieId!!, slot) } ?: game
     val preview = Combat.preview(previewState)
     var help by rememberSaveable { mutableStateOf(false) }
+    var showMap by rememberSaveable { mutableStateOf(false) }
 
     fun place(dieId: Int, slot: SlotType): Boolean {
         val ok = viewModel.assign(dieId, slot)
@@ -134,11 +135,18 @@ fun GameScreen(viewModel: GameViewModel) {
                     fontWeight = FontWeight.Black, color = Palette.parchment,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("RUN GOLD: ${game.gold}", fontWeight = FontWeight.Black, color = Palette.gold)
+                    Text("RUN GOLD: ${game.gold}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+                    Text(
+                        "MAP", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
+                        modifier = Modifier.padding(start = 8.dp)
+                            .background(Palette.gold, CircleShape)
+                            .clickable(onClickLabel = "Show map") { showMap = true }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
                     Text(
                         "?", fontWeight = FontWeight.Black, color = Palette.night,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(start = 10.dp).size(26.dp)
+                        modifier = Modifier.padding(start = 6.dp).size(26.dp)
                             .background(Palette.parchment, CircleShape)
                             .clickable(onClickLabel = "Show rules") { help = true }
                             .padding(top = 2.dp),
@@ -221,9 +229,15 @@ fun GameScreen(viewModel: GameViewModel) {
 
         when (game.phase) {
             Phase.REWARD -> RewardOverlay(game.rewards, viewModel::pickReward)
-            Phase.PATH -> PathOverlay(game, viewModel::pickPath)
+            Phase.PATH -> MapOverlay(game, viewModel::pickPath, viewModel::newRun, onClose = null)
             Phase.GAME_OVER -> GameOverOverlay(game, viewModel::newRun)
-            else -> Unit
+            else -> if (showMap) {
+                MapOverlay(
+                    game, viewModel::pickPath,
+                    onNewRun = { showMap = false; viewModel.newRun(it) },
+                    onClose = { showMap = false },
+                )
+            }
         }
         if (help) HelpOverlay { help = false }
     }

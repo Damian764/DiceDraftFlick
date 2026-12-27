@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dicedraft.flick.data.SaveRepository
 import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.model.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -55,9 +56,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun pickReward(index: Int) = apply(Action.PickReward(index))
     fun pickPath(index: Int) = apply(Action.PickPath(index))
 
-    fun newRun() {
+    /** A blank seed starts a random run. */
+    fun newRun(typed: String = "") {
         driver?.cancel()
-        val game = GameEngine.newRun(seed())
+        val game = GameEngine.newRun(Seeds.clean(typed).ifEmpty { seed() })
         repository.save(game)
         _ui.value = UiState(game)
         drive()
@@ -113,5 +115,5 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun seed() = System.nanoTime()
+    private fun seed() = Seeds.random(System.nanoTime())
 }
