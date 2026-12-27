@@ -1,0 +1,230 @@
+package com.dicedraft.flick.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dicedraft.flick.GameViewModel
+import com.dicedraft.flick.config.Rules
+import com.dicedraft.flick.engine.Combat
+import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.feedback.SoundHooks
+import com.dicedraft.flick.feedback.thud
+import com.dicedraft.flick.feedback.tick
+import com.dicedraft.flick.model.*
+import com.dicedraft.flick.ui.theme.Palette
+import kotlin.math.roundToInt
+
+@Composable
+fun GameScreen(viewModel: GameViewModel) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val game = ui.game
+    val step = ui.step
+    val haptics = LocalHapticFeedback.current
+    val sound = remember { SoundHooks() }
+    DisposableEffect(Unit) { onDispose { sound.release() } }
+
+    val drag = remember { DragState() }
+    var bounce by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val density = LocalDensity.current
+    val magnet = with(density) { 18.dp.toPx() }
+    val ghost = with(density) { 64.dp.toPx() }
+
+    // Screen shake with a short hitstop before it, on every damaging step.
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(ui.stepNumber) {
+        if (ui.stepNumber == 0 || step == null) return@LaunchedEffect
+        sound.step(step.kind)
+        haptics.thud()
+        val heavy = step.kind in listOf(
+            StepKind.ATTACK, StepKind.ENEMY_HIT, StepKind.PARRY, StepKind.HEAVY_STRIKE, StepKind.THORNS,
+        )
+        if (heavy) {
+            kotlinx.coroutines.delay(70)
+            for (x in listOf(18f, -14f, 9f, -5f, 0f)) shake.animateTo(x, tween(35))
+        }
+    }
+    LaunchedEffect(game.phase) { if (game.phase == Phase.ROLLING) sound.roll() }
+
+    val hovered = drag.dieId?.let { id ->
+        drag.slotAt(drag.position, magnet)?.takeIf { GameEngine.canAssign(game, id, it) }
+    }
+    LaunchedEffect(hovered) { if (hovered != null) haptics.tick() }
+    val previewState = hovered?.let { slot -> GameEngine.hypothetical(game, drag.dieId!!, slot) } ?: game
+    val preview = Combat.preview(previewState)
+
+    fun place(dieId: Int, slot: SlotType): Boolean {
+        val ok = viewModel.assign(dieId, slot)
+        if (ok) {
+            haptics.tick(); sound.place()
+        } else {
+            haptics.thud(); sound.reject()
+        }
+        return ok
+    }
+
+    val drafting = game.phase == Phase.DRAFTING
+
+    @Composable
+    fun dieView(die: Die, size: Int) {
+        DraggableDie(
+            die = die,
+            size = size.dp,
+            drag = drag,
+            enabled = drafting,
+            selected = ui.selectedDie == die.id,
+            onTap = {
+                haptics.tick()
+                if (die.slot == null) viewModel.selectDie(die.id) else viewModel.unassign(die.id)
+            },
+            onDrop = { velocity ->
+                val released = drag.position
+                // Centre of the floating copy, which sits above the finger.
+                val ghostCenter = released - Offset(0f, ghost / 2)
+                val flicked = velocity.getDistance() > with(density) { 700.dp.toPx() }
+                val target = drag.slotAt(released, magnet)
+                    ?: if (flicked) drag.flickTarget(velocity, magnet) else null
+                when {
+                    // Dragged out of its slot to nowhere in particular: back to the tray.
+                    target == null && die.slot != null -> viewModel.unassign(die.id)
+                    target == null -> bounce = die.id to ghostCenter
+                    target == die.slot -> Unit
+                    !place(die.id, target) && die.slot == null -> bounce = die.id to ghostCenter
+                    else -> Unit
+                }
+            },
+        )
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Palette.night)
+            .onGloballyPositioned { origin = it.positionInRoot() },
+    ) {
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().graphicsLayer { translationX = shake.value },
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "FLOOR ${game.fightIndex / Rules.WAVES_PER_FLOOR + 1} · " +
+                        "WAVE ${game.fightIndex % Rules.WAVES_PER_FLOOR + 1}/${Rules.WAVES_PER_FLOOR}",
+                    fontWeight = FontWeight.Black, color = Palette.parchment,
+                )
+                Text("RUN GOLD: ${game.gold}", fontWeight = FontWeight.Black, color = Palette.gold)
+            }
+
+            EnemyZone(game, step, preview.incoming, Modifier.weight(0.35f).fillMaxWidth())
+
+            Column(Modifier.weight(0.30f).padding(horizontal = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().weight(0.4f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HeroArt(Modifier.fillMaxHeight().aspectRatio(1f))
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        HpBar(step?.playerHp ?: game.playerHp, game.playerMaxHp, step?.playerShield ?: game.playerShield)
+                        val forecast = when {
+                            !drafting -> ""
+                            preview.parry -> "PARRY ready"
+                            preview.dodgeChance > 0 ->
+                                "${preview.dodgeChance}% dodge, else take ${preview.damageTaken}"
+                            preview.damageTaken > 0 -> "You take ${preview.damageTaken}"
+                            else -> "You take no damage"
+                        }
+                        Text(forecast, fontSize = 12.sp, color = Palette.parchment)
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().weight(0.6f).padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SlotType.entries.forEach { slot ->
+                        ActionSlot(
+                            slot = slot,
+                            game = game,
+                            shown = preview,
+                            highlighted = hovered == slot,
+                            charge = step?.charge
+                                ?: if (drafting) game.charge + preview.charge else game.charge,
+                            drag = drag,
+                            onClick = { ui.selectedDie?.let { place(it, slot) } },
+                            die = { dieView(it, 34) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                }
+            }
+
+            DiceTray(
+                game = game,
+                bounce = bounce,
+                onBounceDone = { bounce = null },
+                onReroll = { haptics.thud(); sound.roll(); viewModel.reroll() },
+                onEndTurn = { viewModel.endTurn() },
+                die = { dieView(it, 56) },
+                modifier = Modifier.weight(0.35f).fillMaxWidth(),
+            )
+        }
+
+        if (step != null && step.text.isNotEmpty()) {
+            FloatingText(step, ui.stepNumber)
+        }
+
+        drag.dieId?.let { id ->
+            game.dice.find { it.id == id }?.let { die ->
+                // The copy sits above the finger so the thumb does not hide it.
+                val at = drag.position - origin - Offset(ghost / 2, ghost)
+                DieFace(die, 64.dp, Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) })
+            }
+        }
+
+        when (game.phase) {
+            Phase.REWARD -> RewardOverlay(game.rewards, viewModel::pickReward)
+            Phase.GAME_OVER -> GameOverOverlay(game, viewModel::newRun)
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.FloatingText(step: ResolveStep, number: Int) {
+    val rise = remember(number) { Animatable(0f) }
+    LaunchedEffect(number) { rise.animateTo(1f, tween(600)) }
+    val color = when (step.kind) {
+        StepKind.GUARD -> Palette.shield
+        StepKind.CHARGE, StepKind.STUNNED -> Palette.charge
+        StepKind.EVADE, StepKind.DODGE, StepKind.PARRY -> Palette.gold
+        else -> Palette.blood
+    }
+    Text(
+        step.text,
+        fontSize = 32.sp, fontWeight = FontWeight.Black, color = color,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .wrapContentWidth()
+            .graphicsLayer {
+                val height = 800.dp.toPx()
+                translationY = height * (if (step.onEnemy) 0.22f else 0.48f) - rise.value * 80f
+                alpha = 1f - rise.value * rise.value
+            },
+    )
+}

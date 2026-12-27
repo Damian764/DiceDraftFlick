@@ -1,0 +1,85 @@
+package com.dicedraft.flick.engine
+
+import com.dicedraft.flick.model.*
+import java.io.StringReader
+import java.io.StringWriter
+import java.util.Properties
+
+/** GameState <-> text. No Android types, so it is unit-testable on the JVM. */
+object SaveCodec {
+    private const val VERSION = "2"
+
+    fun encode(s: GameState): String {
+        val p = Properties()
+        fun put(key: String, value: Any?) {
+            if (value != null) p.setProperty(key, value.toString())
+        }
+        put("version", VERSION)
+        put("rng", s.rngState); put("phase", s.phase); put("fight", s.fightIndex); put("turn", s.turn)
+        put("gold", s.gold); put("hp", s.playerHp); put("maxHp", s.playerMaxHp); put("shield", s.playerShield)
+        put("charge", s.charge); put("ready", s.heavyStrikeReady); put("stunned", s.enemyStunned)
+        put("enemy", s.enemy.id); put("enemyName", s.enemy.name); put("enemyHp", s.enemy.hp)
+        put("enemyMaxHp", s.enemy.maxHp); put("enemyShield", s.enemy.shield)
+        put("intent", s.enemy.intent.name); put("intentDmg", s.enemy.intent.damage)
+        put("intentShield", s.enemy.intent.shield); put("intentHex", s.enemy.intent.hex); put("intentSpeed", s.enemy.intent.speed)
+        put("dice", s.dice.joinToString(";") {
+            "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed}"
+        })
+        put("relics", s.relics.joinToString(","))
+        put("turnRerolls", s.turnRerolls); put("combatRerolls", s.combatRerolls)
+        put("locked", s.lockedSlot)
+        put("rewards", s.rewards.joinToString(",") {
+            when (it) {
+                is Reward.NewDie -> "D:${it.type}"
+                is Reward.NewRelic -> "R:${it.id}"
+            }
+        })
+        put("after", s.afterResolve); put("victory", s.victory)
+        return StringWriter().also { p.store(it, null) }.toString()
+    }
+
+    /** Returns null for a damaged or outdated save. */
+    fun decode(text: String): GameState? = runCatching {
+        val p = Properties().apply { load(StringReader(text)) }
+        fun str(k: String) = requireNotNull(p.getProperty(k)) { k }
+        fun int(k: String) = str(k).toInt()
+        fun list(k: String, sep: Char) = str(k).split(sep).filter { it.isNotEmpty() }
+        require(str("version") == VERSION)
+        GameState(
+            rngState = str("rng").toLong(),
+            phase = Phase.valueOf(str("phase")),
+            fightIndex = int("fight"),
+            turn = int("turn"),
+            gold = int("gold"),
+            playerHp = int("hp"),
+            playerMaxHp = int("maxHp"),
+            playerShield = int("shield"),
+            charge = int("charge"),
+            heavyStrikeReady = str("ready").toBoolean(),
+            enemyStunned = str("stunned").toBoolean(),
+            enemy = EnemyState(
+                EnemyId.valueOf(str("enemy")), str("enemyName"), int("enemyHp"), int("enemyMaxHp"),
+                int("enemyShield"),
+                Intent(str("intent"), int("intentDmg"), int("intentShield"), Hex.valueOf(str("intentHex")), int("intentSpeed")),
+            ),
+            dice = list("dice", ';').map { row ->
+                val f = row.split(',')
+                Die(
+                    f[0].toInt(), DieType.valueOf(f[1]), f[2].toInt(), f[3].toInt(),
+                    if (f[4] == "-") null else SlotType.valueOf(f[4]), f[5].toBoolean(),
+                )
+            },
+            relics = list("relics", ',').map { RelicId.valueOf(it) }.toSet(),
+            turnRerolls = int("turnRerolls"),
+            combatRerolls = int("combatRerolls"),
+            lockedSlot = p.getProperty("locked")?.let { SlotType.valueOf(it) },
+            rewards = list("rewards", ',').map {
+                val name = it.substring(2)
+                if (it.startsWith("D:")) Reward.NewDie(DieType.valueOf(name))
+                else Reward.NewRelic(RelicId.valueOf(name))
+            },
+            afterResolve = p.getProperty("after")?.let { Phase.valueOf(it) },
+            victory = str("victory").toBoolean(),
+        )
+    }.getOrNull()
+}

@@ -13,11 +13,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Unpack the project if it was uploaded as a zip
-        run: if [ -f DiceDraftFlick.zip ]; then unzip -oq DiceDraftFlick.zip; fi
       - name: Test and build
         run: |
-          if [ -d DiceDraftFlick ]; then cd DiceDraftFlick; fi
           bash gradlew testDebugUnitTest assembleDebug --stacktrace
           VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           test -n "$VERSION"
