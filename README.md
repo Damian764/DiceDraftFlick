@@ -54,4 +54,4 @@ Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.
 The Charge meter holds 20 and you heal 6 between fights.
 All values are in `config/Balance.kt`.
 
-Font: Pixelify Sans, SIL Open Font License (`tools/PixelifySans-LICENSE.txt`).
+Font: Jersey 10, SIL Open Font License (`tools/Jersey10-LICENSE.txt`).

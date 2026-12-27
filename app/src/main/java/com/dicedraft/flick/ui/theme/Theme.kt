@@ -4,6 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -42,13 +46,14 @@ object Palette {
     }
 }
 
-private val PixelFont = FontFamily(
-    Font(R.font.pixelify_regular, FontWeight.Normal),
-    Font(R.font.pixelify_bold, FontWeight.Bold),
-)
+private val PixelFont = FontFamily(Font(R.font.jersey10, FontWeight.Normal))
+
+/** Jersey 10 is narrow and small for its size, so all text is scaled up. */
+private const val TEXT_SCALE = 1.2f
 
 private fun pixelTypography() = Typography().run {
-    fun TextStyle.pixel() = copy(fontFamily = PixelFont, letterSpacing = 0.sp)
+    fun TextStyle.pixel() =
+        copy(fontFamily = PixelFont, letterSpacing = 0.sp, fontSynthesis = FontSynthesis.None)
     copy(
         titleLarge = titleLarge.pixel(), titleMedium = titleMedium.pixel(), titleSmall = titleSmall.pixel(),
         bodyLarge = bodyLarge.pixel(), bodyMedium = bodyMedium.pixel(), bodySmall = bodySmall.pixel(),
@@ -68,6 +73,11 @@ fun DiceDraftTheme(content: @Composable () -> Unit) {
             onBackground = Palette.parchment,
         ),
         typography = pixelTypography(),
-        content = content,
-    )
+    ) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density, density.fontScale * TEXT_SCALE),
+            content = content,
+        )
+    }
 }
