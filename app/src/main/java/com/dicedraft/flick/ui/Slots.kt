@@ -144,7 +144,7 @@ fun ActionSlot(
             Text(
                 note, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black,
                 color = Palette.night, textAlign = TextAlign.Center, maxLines = 1,
-                modifier = Modifier.background(color, PixelShape()).padding(horizontal = 4.dp),
+                modifier = Modifier.background(color, PixelShape(1.5.dp)).padding(horizontal = 4.dp),
             )
         } else {
             Spacer(Modifier.height(12.dp))

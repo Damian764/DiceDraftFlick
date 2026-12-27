@@ -44,7 +44,7 @@ fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier, loss: I
                     else -> "HP $hp → $after"
                 },
                 fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color.White,
-                modifier = Modifier.background(Color(0x99000000), PixelShape())
+                modifier = Modifier.background(Color(0x99000000), PixelShape(1.5.dp))
                     .padding(horizontal = 6.dp),
             )
         }
@@ -65,7 +65,7 @@ fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier, loss: I
 private fun Chip(text: String, color: Color) {
     Text(
         text, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, color = color,
-        modifier = Modifier.border(1.dp, color, PixelShape()).padding(horizontal = 5.dp, vertical = 1.dp),
+        modifier = Modifier.border(1.dp, color, PixelShape(1.5.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }
 
