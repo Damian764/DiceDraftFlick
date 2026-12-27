@@ -19,7 +19,8 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
     engine/    deterministic reducer, combat maths, seeded RNG, save codec
     data/      atomic save file in filesDir
     feedback/  haptics and ToneGenerator sound hooks
-    ui/        Compose screens, drag/flick, code-drawn art
+    ui/        Compose screens, drag/flick, pixel art
+    tools/     sprites.py redraws the sprites (needs Pillow)
 
 ## Rules where the brief left room
 - Attack, Guard and Charge hold 2 dice; Evade holds 2.
@@ -52,3 +53,5 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.
 The Charge meter holds 20 and you heal 6 between fights.
 All values are in `config/Balance.kt`.
+
+Font: Pixelify Sans, SIL Open Font License (`tools/PixelifySans-LICENSE.txt`).

@@ -11,9 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -88,19 +88,24 @@ fun ActionSlot(
             .onGloballyPositioned { drag.slotBounds[slot] = it.boundsInRoot() }
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .drawBehind {
-                val radius = CornerRadius(14.dp.toPx())
+                val outline = PixelShape(4.dp).createOutline(size, layoutDirection, this)
                 val strength = if (highlighted) 0.75f else if (inviting) 0.5f else 0.28f
-                drawRoundRect(Palette.night, cornerRadius = radius)
-                drawRoundRect(
-                    Brush.verticalGradient(listOf(color.copy(alpha = strength), color.copy(alpha = 0.08f))),
-                    cornerRadius = radius,
+                drawOutline(outline, Palette.night)
+                // Three flat bands instead of a smooth gradient.
+                drawOutline(outline, color.copy(alpha = strength * 0.3f))
+                drawRect(
+                    color.copy(alpha = strength * 0.35f), Offset(4.dp.toPx(), 4.dp.toPx()),
+                    Size(size.width - 8.dp.toPx(), size.height * 0.34f),
+                )
+                drawRect(
+                    color.copy(alpha = strength * 0.2f), Offset(4.dp.toPx(), 4.dp.toPx() + size.height * 0.34f),
+                    Size(size.width - 8.dp.toPx(), size.height * 0.16f),
                 )
                 val dashes = if (slot == SlotType.EVADE)
                     PathEffect.dashPathEffect(floatArrayOf(14f, 10f)) else null
-                // A wide faint stroke under a thin solid one reads as a glow.
                 val glow = if (highlighted || inviting) 10.dp else 6.dp
-                drawRoundRect(color.copy(alpha = 0.25f), cornerRadius = radius, style = Stroke(glow.toPx()))
-                drawRoundRect(color, cornerRadius = radius, style = Stroke(2.dp.toPx(), pathEffect = dashes))
+                drawOutline(outline, color.copy(alpha = 0.25f), style = Stroke(glow.toPx()))
+                drawOutline(outline, color, style = Stroke(3.dp.toPx(), pathEffect = dashes))
             }
             .clickable(onClickLabel = "Place selected die in ${slot.title}", onClick = onClick)
             .padding(vertical = 5.dp, horizontal = 2.dp),
@@ -128,7 +133,7 @@ fun ActionSlot(
                     } else {
                         Box(
                             Modifier.size(32.dp).border(
-                                1.5.dp, color.copy(alpha = 0.45f), RoundedCornerShape(8.dp),
+                                1.5.dp, color.copy(alpha = 0.45f), PixelShape(),
                             ),
                         )
                     }
@@ -139,7 +144,7 @@ fun ActionSlot(
             Text(
                 note, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black,
                 color = Palette.night, textAlign = TextAlign.Center, maxLines = 1,
-                modifier = Modifier.background(color, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp),
+                modifier = Modifier.background(color, PixelShape()).padding(horizontal = 4.dp),
             )
         } else {
             Spacer(Modifier.height(12.dp))

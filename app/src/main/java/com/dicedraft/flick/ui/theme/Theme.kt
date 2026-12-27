@@ -1,9 +1,16 @@
 package com.dicedraft.flick.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.dicedraft.flick.R
 import com.dicedraft.flick.model.DieType
 import com.dicedraft.flick.model.SlotType
 
@@ -35,6 +42,20 @@ object Palette {
     }
 }
 
+private val PixelFont = FontFamily(
+    Font(R.font.pixelify_regular, FontWeight.Normal),
+    Font(R.font.pixelify_bold, FontWeight.Bold),
+)
+
+private fun pixelTypography() = Typography().run {
+    fun TextStyle.pixel() = copy(fontFamily = PixelFont, letterSpacing = 0.sp)
+    copy(
+        titleLarge = titleLarge.pixel(), titleMedium = titleMedium.pixel(), titleSmall = titleSmall.pixel(),
+        bodyLarge = bodyLarge.pixel(), bodyMedium = bodyMedium.pixel(), bodySmall = bodySmall.pixel(),
+        labelLarge = labelLarge.pixel(), labelMedium = labelMedium.pixel(), labelSmall = labelSmall.pixel(),
+    )
+}
+
 @Composable
 fun DiceDraftTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -46,6 +67,7 @@ fun DiceDraftTheme(content: @Composable () -> Unit) {
             onSurface = Palette.parchment,
             onBackground = Palette.parchment,
         ),
+        typography = pixelTypography(),
         content = content,
     )
 }

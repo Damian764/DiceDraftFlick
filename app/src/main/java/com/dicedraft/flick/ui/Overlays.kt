@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,7 +49,7 @@ fun RewardOverlay(rewards: List<Reward>, onPick: (Int) -> Unit) = Scrim {
                 "🎲 ${reward.type.name} DIE" to DiceConfig.description.getValue(reward.type)
             is Reward.NewRelic -> RelicConfig.all.getValue(reward.id).let { "✦ ${it.title}" to it.description }
         }
-        Card(Modifier.fillMaxWidth().clickable { onPick(index) }, shape = RoundedCornerShape(14.dp)) {
+        Card(Modifier.fillMaxWidth().clickable { onPick(index) }, shape = PixelShape()) {
             Column(Modifier.padding(16.dp)) {
                 Text(title, fontWeight = FontWeight.Black, fontSize = 17.sp)
                 Text(description, fontSize = 14.sp)
@@ -89,7 +88,7 @@ fun HelpOverlay(onClose: () -> Unit) = Scrim {
         SlotType.CHARGE to "Pair +${Rules.CHARGE_PAIR_BONUS} · Run +${Rules.CHARGE_RUN_BONUS}",
     )
     rows.forEach { (slot, text) ->
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), shape = PixelShape()) {
             Column(Modifier.padding(12.dp)) {
                 Text(slot.title, fontWeight = FontWeight.Black, color = Palette.slot(slot))
                 Text(text, fontSize = 14.sp)
@@ -101,7 +100,7 @@ fun HelpOverlay(onClose: () -> Unit) = Scrim {
             "Flip: turns a tray die to its opposite face. A full Charge meter stuns.",
         fontSize = 13.sp, color = Palette.parchment,
     )
-    Button(onClick = onClose, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+    Button(onClick = onClose, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text("BACK TO THE FIGHT", fontWeight = FontWeight.Black)
     }
 }

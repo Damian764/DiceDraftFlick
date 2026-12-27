@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Draws the 32x32 pixel sprites and writes them into PixelSprites.kt.
+
+Run from the repository root:  python3 tools/sprites.py [preview.png]
+"""
+import sys
+from PIL import Image, ImageDraw
+
+N = 32
+OUTLINE = (24, 16, 32)
+# name: base colour. Light and shadow shades are derived.
+COLORS = {
+    "skin": (122, 178, 62), "leather": (133, 84, 48), "steel": (150, 166, 188),
+    "blade": (214, 224, 236), "gold": (242, 193, 78), "red": (206, 58, 62),
+    "blue": (58, 104, 168), "flesh": (236, 190, 150), "rock": (138, 132, 120),
+    "moss": (96, 142, 58), "crystal": (176, 226, 240), "robe": (104, 52, 150),
+    "hat": (72, 34, 112), "pale": (204, 186, 218), "glow": (70, 240, 180),
+    "iron": (108, 118, 134), "dark": (64, 68, 82), "cloak": (60, 96, 82),
+    "slime": (82, 186, 130), "bone": (232, 224, 200), "stone": (128, 122, 148),
+    "wing": (86, 80, 112), "fire": (255, 156, 60), "black": (30, 24, 36),
+    "white": (250, 250, 250), "eye": (255, 220, 60),
+}
+FLAT = {"black", "white", "eye", "glow", "fire"}
+
+
+class Sprite:
+    def __init__(self):
+        self.px = [[None] * N for _ in range(N)]
+
+    def _paint(self, color, draw):
+        mask = Image.new("1", (N, N), 0)
+        draw(ImageDraw.Draw(mask))
+        for y in range(N):
+            for x in range(N):
+                if mask.getpixel((x, y)):
+                    self.px[y][x] = color
+
+    def rect(self, c, x0, y0, x1, y1):
+        self._paint(c, lambda d: d.rectangle([x0, y0, x1, y1], fill=1))
+
+    def oval(self, c, x0, y0, x1, y1):
+        self._paint(c, lambda d: d.ellipse([x0, y0, x1, y1], fill=1))
+
+    def poly(self, c, *pts):
+        self._paint(c, lambda d: d.polygon(list(zip(pts[::2], pts[1::2])), fill=1, outline=1))
+
+    def dot(self, c, *pts):
+        for x, y in zip(pts[::2], pts[1::2]):
+            self.px[y][x] = c
+
+    def render(self):
+        """Adds light from the top left, shadow bottom right and a dark outline."""
+        def at(x, y):
+            return self.px[y][x] if 0 <= x < N and 0 <= y < N else None
+        out = [[None] * N for _ in range(N)]
+        for y in range(N):
+            for x in range(N):
+                c = self.px[y][x]
+                if c is None:
+                    if any(at(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                        out[y][x] = OUTLINE
+                    continue
+                base = COLORS[c]
+                if c not in FLAT:
+                    if at(x, y - 1) != c or at(x - 1, y) != c:
+                        base = tuple(min(255, int(v * 1.22 + 14)) for v in base)
+                    elif at(x, y + 1) != c or at(x + 1, y) != c:
+                        base = tuple(int(v * 0.68) for v in base)
+                out[y][x] = base
+        return out
+
+
+def hero():
+    s = Sprite()
+    s.rect("red", 15, 1, 17, 6)
+    s.rect("steel", 11, 26, 14, 30); s.rect("steel", 18, 26, 21, 30)
+    s.rect("blue", 10, 18, 22, 25); s.rect("gold", 10, 24, 22, 24)
+    s.oval("steel", 8, 4, 23, 19)
+    s.rect("flesh", 11, 11, 21, 16); s.rect("black", 13, 12, 14, 13); s.rect("black", 18, 12, 19, 13)
+    s.rect("steel", 15, 8, 16, 11)
+    s.poly("blade", 23, 18, 28, 4, 30, 3, 30, 6, 26, 20)
+    s.rect("gold", 21, 19, 28, 20); s.rect("leather", 23, 21, 24, 23); s.rect("flesh", 22, 20, 24, 22)
+    s.oval("leather", 2, 16, 13, 28); s.oval("steel", 6, 20, 9, 24)
+    return s
+
+
+def goblin():
+    s = Sprite()
+    s.poly("skin", 10, 9, 1, 6, 3, 10, 10, 15); s.poly("skin", 22, 9, 30, 6, 28, 10, 22, 15)
+    s.rect("skin", 11, 25, 13, 30); s.rect("skin", 19, 25, 21, 30)
+    s.poly("leather", 11, 17, 21, 17, 23, 27, 9, 27); s.rect("gold", 11, 22, 21, 23)
+    s.rect("skin", 7, 18, 10, 23); s.rect("skin", 22, 18, 24, 22)
+    s.oval("skin", 8, 3, 23, 18)
+    s.rect("eye", 11, 9, 13, 11); s.rect("eye", 18, 9, 20, 11); s.dot("black", 13, 10, 18, 10)
+    s.rect("black", 12, 14, 19, 15); s.dot("white", 13, 14, 18, 14)
+    s.rect("skin", 15, 11, 16, 13)
+    s.poly("blade", 24, 19, 29, 9, 31, 8, 30, 13, 26, 21); s.rect("leather", 23, 20, 26, 23)
+    return s
+
+
+def golem():
+    s = Sprite()
+    s.rect("rock", 9, 24, 14, 30); s.rect("rock", 18, 24, 23, 30)
+    s.poly("rock", 7, 12, 25, 12, 27, 20, 22, 26, 10, 26, 5, 20)
+    s.rect("rock", 1, 14, 6, 25); s.oval("rock", 0, 21, 8, 29)
+    s.rect("rock", 26, 14, 30, 25); s.oval("rock", 23, 21, 31, 29)
+    s.rect("rock", 11, 6, 21, 15)
+    s.poly("crystal", 14, 6, 16, 0, 18, 6)
+    s.poly("crystal", 5, 13, 3, 5, 10, 12); s.poly("crystal", 22, 12, 28, 5, 27, 13)
+    s.rect("moss", 6, 12, 11, 14); s.rect("moss", 21, 12, 26, 13); s.dot("moss", 7, 15, 9, 15, 23, 14, 13, 24, 14, 24, 14, 25)
+    s.rect("black", 7, 15, 7, 24); s.rect("black", 25, 15, 25, 24)
+    s.rect("black", 9, 16, 23, 16); s.rect("black", 12, 23, 20, 23)
+    s.rect("white", 13, 9, 14, 10); s.rect("white", 18, 9, 19, 10)
+    s.rect("black", 13, 13, 19, 13); s.dot("black", 15, 17, 16, 18, 16, 19, 17, 20, 12, 21)
+    return s
+
+
+def weaver():
+    s = Sprite()
+    s.poly("robe", 12, 14, 20, 14, 27, 30, 5, 30)
+    s.rect("gold", 11, 21, 21, 22); s.rect("hat", 15, 23, 16, 29)
+    s.oval("pale", 10, 8, 21, 19)
+    s.poly("hat", 9, 10, 17, 0, 22, 4, 19, 4, 22, 10); s.rect("hat", 5, 10, 26, 11)
+    s.rect("glow", 12, 13, 13, 14); s.rect("glow", 18, 13, 19, 14); s.rect("black", 14, 17, 17, 17)
+    s.rect("robe", 5, 18, 10, 21); s.rect("pale", 3, 19, 5, 21)
+    s.rect("leather", 27, 12, 28, 30); s.oval("glow", 24, 5, 30, 11); s.dot("white", 26, 7)
+    s.rect("robe", 22, 18, 27, 21); s.rect("pale", 26, 19, 28, 21)
+    return s
+
+
+def warden():
+    s = Sprite()
+    s.poly("red", 8, 12, 24, 12, 28, 29, 4, 29)
+    s.rect("dark", 10, 24, 14, 30); s.rect("dark", 18, 24, 22, 30)
+    s.rect("iron", 9, 13, 23, 24); s.rect("dark", 9, 22, 23, 23); s.rect("gold", 15, 16, 16, 19)
+    s.oval("dark", 3, 11, 12, 19); s.oval("dark", 20, 11, 29, 19)
+    s.rect("iron", 4, 18, 8, 25); s.rect("iron", 24, 18, 26, 25)
+    s.rect("iron", 11, 3, 21, 13)
+    s.poly("bone", 11, 6, 6, 4, 5, 0, 8, 3, 12, 3); s.poly("bone", 21, 6, 26, 4, 27, 0, 24, 3, 20, 3)
+    s.rect("black", 12, 7, 20, 9); s.rect("fire", 13, 8, 14, 8); s.rect("fire", 18, 8, 19, 8)
+    s.rect("dark", 15, 9, 16, 12)
+    s.rect("leather", 27, 3, 28, 30); s.poly("blade", 28, 3, 31, 2, 31, 14, 28, 12)
+    return s
+
+
+def cutpurse():
+    s = Sprite()
+    s.rect("black", 11, 26, 14, 30); s.rect("black", 18, 26, 21, 30)
+    s.poly("cloak", 11, 13, 21, 13, 26, 27, 6, 27)
+    s.rect("leather", 10, 21, 22, 22); s.rect("gold", 15, 21, 16, 22)
+    s.oval("cloak", 8, 2, 23, 18); s.poly("cloak", 15, 2, 20, 0, 19, 4)
+    s.rect("flesh", 11, 8, 20, 15); s.rect("black", 11, 10, 20, 12)
+    s.dot("white", 13, 11, 18, 11); s.rect("cloak", 11, 14, 20, 16)
+    s.oval("leather", 22, 19, 30, 28); s.rect("gold", 25, 18, 27, 19); s.dot("gold", 26, 23)
+    s.poly("blade", 6, 20, 1, 12, 2, 11, 8, 17); s.rect("flesh", 6, 19, 9, 22)
+    return s
+
+
+def ooze():
+    s = Sprite()
+    s.oval("slime", 3, 11, 28, 34); s.oval("slime", 7, 7, 17, 17); s.oval("slime", 17, 10, 26, 20)
+    s.rect("slime", 2, 27, 30, 30)
+    s.oval("bone", 18, 19, 25, 26); s.dot("black", 20, 22, 23, 22, 21, 25, 22, 25)
+    s.rect("black", 9, 17, 11, 20); s.rect("black", 15, 16, 17, 19); s.dot("white", 9, 17, 15, 16)
+    s.rect("black", 10, 24, 15, 25); s.dot("white", 9, 11, 10, 10, 11, 10, 5, 22)
+    s.dot("slime", 3, 7, 29, 14)
+    return s
+
+
+def gargoyle():
+    s = Sprite()
+    s.poly("wing", 11, 14, 1, 3, 2, 12, 0, 18, 5, 17, 4, 23, 11, 20)
+    s.poly("wing", 21, 14, 30, 3, 29, 12, 31, 18, 26, 17, 27, 23, 20, 20)
+    s.rect("stone", 10, 24, 13, 29); s.rect("stone", 19, 24, 22, 29)
+    s.rect("stone", 8, 29, 13, 30); s.rect("stone", 19, 29, 24, 30)
+    s.oval("stone", 9, 13, 22, 26)
+    s.rect("stone", 6, 17, 9, 23); s.rect("stone", 22, 17, 25, 23)
+    s.oval("stone", 9, 5, 22, 16)
+    s.poly("bone", 10, 8, 8, 1, 14, 6); s.poly("bone", 21, 8, 23, 1, 17, 6)
+    s.rect("fire", 12, 9, 13, 10); s.rect("fire", 18, 9, 19, 10)
+    s.rect("black", 13, 13, 18, 14); s.dot("white", 14, 13, 17, 13)
+    s.rect("dark", 10, 18, 10, 23); s.rect("dark", 21, 18, 21, 23); s.rect("dark", 12, 18, 19, 18)
+    s.rect("dark", 15, 19, 16, 23); s.dot("white", 9, 30, 12, 30, 20, 30, 23, 30)
+    return s
+
+
+SPRITES = {"HERO": hero, "GOBLIN": goblin, "THORNBACK": golem, "JINX": weaver,
+           "WARDEN": warden, "CUTPURSE": cutpurse, "OOZE": ooze, "GARGOYLE": gargoyle}
+KOTLIN = "app/src/main/java/com/dicedraft/flick/ui/PixelSprites.kt"
+
+
+def main():
+    rendered = {name: fn().render() for name, fn in SPRITES.items()}
+    colors = sorted({c for g in rendered.values() for row in g for c in row if c})
+    chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#%&*+-=?@^~:;<>"
+    assert len(colors) <= len(chars), len(colors)
+    key = dict(zip(colors, chars))
+    lines = ["// Generated by tools/sprites.py. Edit the script, not this file.",
+             "package com.dicedraft.flick.ui", "",
+             "internal val SPRITE_PALETTE: Map<Char, Int> = mapOf("]
+    lines += [f"    '{ch}' to 0xFF{r:02X}{g:02X}{b:02X}.toInt()," for (r, g, b), ch in key.items()]
+    lines += [")", ""]
+    for name, grid in rendered.items():
+        lines.append(f"internal val SPRITE_{name} = listOf(")
+        lines += ['    "' + "".join(key[c] if c else "." for c in row) + '",' for row in grid]
+        lines += [")", ""]
+    open(KOTLIN, "w").write("\n".join(lines))
+    if len(sys.argv) > 1:
+        sheet = Image.new("RGB", (4 * N, 2 * N), (52, 56, 66))
+        for i, grid in enumerate(rendered.values()):
+            for y in range(N):
+                for x in range(N):
+                    if grid[y][x]:
+                        sheet.putpixel((i % 4 * N + x, i // 4 * N + y), grid[y][x])
+        sheet.resize((sheet.width * 8, sheet.height * 8), Image.NEAREST).save(sys.argv[1])
+
+
+if __name__ == "__main__":
+    main()

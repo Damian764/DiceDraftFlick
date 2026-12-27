@@ -8,12 +8,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -94,8 +97,8 @@ fun DiceTray(
     Column(
         modifier
             .padding(8.dp)
-            .background(Palette.felt, RoundedCornerShape(16.dp))
-            .border(8.dp, Palette.wood, RoundedCornerShape(16.dp))
+            .clip(PixelShape(5.dp))
+            .drawBehind { trayArt() }
             .padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -166,7 +169,7 @@ private fun TrayButton(
 ) {
     val face = if (enabled) color else Color(0xFF5E4A4C)
     val ink = if (enabled) Palette.night else Color(0xFFB9A8A8)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = PixelShape()
     Box(
         modifier
             .height(52.dp)
@@ -185,5 +188,29 @@ private fun TrayButton(
                 }
             }
         }
+    }
+}
+
+/** Wooden frame with brass corners around speckled red felt. */
+private fun DrawScope.trayArt() {
+    val u = 3.dp.toPx()
+    fun block(color: Color, x: Float, y: Float, w: Float, h: Float) = drawRect(color, Offset(x, y), Size(w, h))
+    val w = size.width
+    val h = size.height
+    block(Color(0xFF3D2416), 0f, 0f, w, h)
+    block(Palette.wood, u, u, w - 2 * u, h - 2 * u)
+    block(Color(0xFFA8743F), u, u, w - 2 * u, u)
+    block(Color(0xFF5A3720), 3 * u, 3 * u, w - 6 * u, h - 6 * u)
+    block(Palette.felt, 4 * u, 4 * u, w - 8 * u, h - 8 * u)
+    block(Color(0x55000000), 4 * u, 4 * u, w - 8 * u, u)
+    // Fixed scatter, so the felt does not shimmer between frames.
+    for (i in 0 until 260) {
+        val x = 4 * u + (i * 73 % 101) / 101f * (w - 9 * u)
+        val y = 5 * u + (i * 37 % 263) / 263f * (h - 10 * u)
+        block(if (i % 2 == 0) Color(0xFF8C2830) else Color(0xFF681920), x, y, u, u)
+    }
+    for (x in listOf(u, w - 5 * u)) for (y in listOf(u, h - 5 * u)) {
+        block(Palette.gold, x, y, 4 * u, 4 * u)
+        block(Color(0xFF8A6418), x + u * 1.5f, y + u * 1.5f, u, u)
     }
 }

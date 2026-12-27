@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +31,7 @@ fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier, loss: I
     val kept by animateFloatAsState((after.toFloat() / max).coerceIn(0f, 1f), label = "after")
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.weight(1f).height(20.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xCC000000)),
+            Modifier.weight(1f).height(20.dp).clip(PixelShape()).background(Color(0xCC000000)),
             contentAlignment = Alignment.Center,
         ) {
             val bar = Modifier.align(Alignment.CenterStart).fillMaxHeight()
@@ -45,14 +44,14 @@ fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier, loss: I
                     else -> "HP $hp → $after"
                 },
                 fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color.White,
-                modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(6.dp))
+                modifier = Modifier.background(Color(0x99000000), PixelShape())
                     .padding(horizontal = 6.dp),
             )
         }
         if (shield > 0) {
             Spacer(Modifier.width(4.dp))
             Row(
-                Modifier.background(Palette.shield, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                Modifier.background(Palette.shield, PixelShape()).padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 GlyphIcon(Glyph.SHIELD, Color.White, 12.dp)
@@ -66,7 +65,7 @@ fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier, loss: I
 private fun Chip(text: String, color: Color) {
     Text(
         text, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, color = color,
-        modifier = Modifier.border(1.dp, color, RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+        modifier = Modifier.border(1.dp, color, PixelShape()).padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }
 
@@ -83,8 +82,8 @@ private fun IntentPanel(game: GameState, preview: Preview) {
     }
     Row(
         Modifier
-            .background(Color(0xE6140C0E), RoundedCornerShape(14.dp))
-            .border(2.dp, tint, RoundedCornerShape(14.dp))
+            .background(Color(0xE6140C0E), PixelShape())
+            .border(2.dp, tint, PixelShape())
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

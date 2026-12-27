@@ -8,8 +8,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
@@ -96,7 +95,8 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
                     drawLine(
                         if (live) Palette.gold else Color(0x55F4EBD8),
                         Offset(x(node).toPx(), y(node).toPx()), Offset(x(to).toPx(), y(to).toPx()),
-                        strokeWidth = if (live) 3.dp.toPx() else 1.5.dp.toPx(),
+                        strokeWidth = if (live) 4.dp.toPx() else 3.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
                     )
                 }
             }
@@ -110,15 +110,15 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
                     .offset(x(node) - NODE / 2, y(node) - NODE / 2)
                     .size(NODE)
                     .alpha(if (here || reachable || node.row > game.row) 1f else 0.35f)
-                    .background(if (node == selected) Color(0xFF4A3A1C) else Palette.panel, CircleShape)
-                    .border(if (reachable || here) 3.dp else 1.dp, if (here) Palette.gold else color, CircleShape)
+                    .background(if (node == selected) Color(0xFF4A3A1C) else Palette.panel, PixelShape())
+                    .border(if (reachable || here) 3.dp else 1.dp, if (here) Palette.gold else color, PixelShape())
                     .semantics { contentDescription = "map ${node.row} ${node.col}" }
                     .clickable { onSelect(node) },
                 contentAlignment = Alignment.Center,
             ) {
                 val symbol = symbolOf(node.kind)
                 if (symbol == null) {
-                    EnemyArt(node.enemy, Modifier.size(NODE * 0.78f))
+                    EnemyArt(node.enemy, Modifier.size(NODE * 0.8f), animate = false)
                 } else {
                     Text(symbol, fontSize = 10.sp, fontWeight = FontWeight.Black, color = color)
                 }
@@ -137,7 +137,7 @@ fun SeedPanel(seed: String, confirm: Boolean, onNewRun: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("SEED  $seed", fontWeight = FontWeight.Black, color = Palette.parchment, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(seed)); copied = true }) {
+            OutlinedButton(shape = PixelShape(), onClick = { clipboard.setText(AnnotatedString(seed)); copied = true }) {
                 Text(if (copied) "COPIED" else "COPY")
             }
         }
@@ -146,10 +146,11 @@ fun SeedPanel(seed: String, confirm: Boolean, onNewRun: (String) -> Unit) {
             onValueChange = { typed = Seeds.clean(it); armed = false },
             label = { Text("Seed (blank = random)") },
             singleLine = true,
+            shape = PixelShape(),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
-            onClick = { if (confirm && !armed) armed = true else onNewRun(typed) },
+            shape = PixelShape(), onClick = { if (confirm && !armed) armed = true else onNewRun(typed) },
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -200,7 +201,7 @@ fun MapOverlay(
         ) {
             SeedPanel(game.seed, confirm = true, onNewRun = onNewRun)
         }
-        OutlinedButton(onClick = { seeds = false }, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE MAP") }
+        OutlinedButton(shape = PixelShape(), onClick = { seeds = false }, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE MAP") }
     } else {
         RunMap(game, selected, Modifier.weight(1f)) { selected = it }
 
@@ -208,7 +209,7 @@ fun MapOverlay(
         val index = if (choosing) GameEngine.choices(game).indexOf(node) else -1
         Column(
             Modifier.fillMaxWidth().heightIn(min = 62.dp)
-                .background(Palette.panel, RoundedCornerShape(12.dp)).padding(8.dp),
+                .background(Palette.panel, PixelShape()).padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (node == null) {
@@ -221,15 +222,15 @@ fun MapOverlay(
         }
         if (choosing) {
             Button(
-                onClick = { onPick(index) },
+                shape = PixelShape(), onClick = { onPick(index) },
                 enabled = node != null && index >= 0 && GameEngine.canTake(game, node),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text("GO", fontWeight = FontWeight.Black) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text("SEED / NEW RUN") }
+            OutlinedButton(shape = PixelShape(), onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text("SEED / NEW RUN") }
             if (onClose != null) {
-                OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("CLOSE MAP") }
+                OutlinedButton(shape = PixelShape(), onClick = onClose, modifier = Modifier.weight(1f)) { Text("CLOSE MAP") }
             }
         }
     }

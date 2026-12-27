@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -139,7 +138,7 @@ fun GameScreen(viewModel: GameViewModel) {
                     Text(
                         "MAP", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
                         modifier = Modifier.padding(start = 8.dp)
-                            .background(Palette.gold, CircleShape)
+                            .background(Palette.gold, PixelShape())
                             .clickable(onClickLabel = "Show map") { showMap = true }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
@@ -147,7 +146,7 @@ fun GameScreen(viewModel: GameViewModel) {
                         "?", fontWeight = FontWeight.Black, color = Palette.night,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(start = 6.dp).size(26.dp)
-                            .background(Palette.parchment, CircleShape)
+                            .background(Palette.parchment, PixelShape())
                             .clickable(onClickLabel = "Show rules") { help = true }
                             .padding(top = 2.dp),
                     )
@@ -161,7 +160,19 @@ fun GameScreen(viewModel: GameViewModel) {
                     Modifier.fillMaxWidth().weight(0.3f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HeroArt(Modifier.fillMaxHeight().aspectRatio(1f))
+                    val lunge = remember { Animatable(0f) }
+                    LaunchedEffect(ui.stepNumber) {
+                        if (step?.kind == StepKind.ATTACK || step?.kind == StepKind.HEAVY_STRIKE) {
+                            lunge.animateTo(1f, tween(90))
+                            lunge.animateTo(0f, tween(220))
+                        }
+                    }
+                    HeroArt(
+                        Modifier.fillMaxHeight().aspectRatio(1f).graphicsLayer {
+                            translationX = lunge.value * 60f
+                            translationY = -lunge.value * 40f
+                        },
+                    )
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         HpBar(
                             step?.playerHp ?: game.playerHp, game.playerMaxHp,
