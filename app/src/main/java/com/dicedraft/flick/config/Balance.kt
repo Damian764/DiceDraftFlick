@@ -9,6 +9,13 @@ import com.dicedraft.flick.model.RelicId
 object Rules {
     const val PLAYER_HP = 35
     const val HEAL_BETWEEN_FIGHTS = 6
+    const val REST_HEAL = 14
+    const val RELIC_PRICE = 60
+    const val ELITE_HP_PERCENT = 125
+    const val ELITE_DAMAGE_BONUS = 2
+    const val ELITE_MAX_HP_REWARD = 5
+    /** Against a Gargoyle, Attack dice below this deal nothing. */
+    const val STONE_SKIN_MIN = 4
     const val STARTING_DICE = 4
     const val MAX_DICE = 5
     const val REROLLS_PER_TURN = 1
@@ -64,7 +71,14 @@ object RelicConfig {
 }
 
 /** [pattern] is played in order and repeats. */
-data class EnemyDef(val name: String, val pattern: List<Intent>)
+data class EnemyDef(
+    val name: String,
+    val pattern: List<Intent>,
+    /** Scales the fight's HP for this enemy. */
+    val hpPercent: Int = 100,
+    /** One-line special rule shown in the path choice. */
+    val trait: String = "",
+)
 
 data class FightDef(
     val enemy: EnemyId,
@@ -80,49 +94,96 @@ object EnemyConfig {
         EnemyId.GOBLIN to EnemyDef(
             "Goblin Skirmisher",
             listOf(
-                Intent("QUICK SLASH", speed = 4, damage = 11),
-                Intent("GUARDED JAB", speed = 3, damage = 10, shield = 6),
+                Intent("QUICK SLASH", speed = 4, damage = 12),
+                Intent("GUARDED JAB", speed = 3, damage = 11, shield = 6),
                 Intent("CROUCH", damage = 0, interrupt = 11),
-                Intent("AMBUSH", speed = 1, damage = 22),
+                Intent("AMBUSH", speed = 1, damage = 23),
             ),
+            hpPercent = 92,
+            trait = "Crouches, then ambushes.",
         ),
         EnemyId.THORNBACK to EnemyDef(
             "Thornback Golem",
             listOf(
-                Intent("BARK SKIN", speed = 2, damage = 10, shield = 8),
-                Intent("QUAKE", damage = 15, undodgeable = true),
+                Intent("BARK SKIN", speed = 2, damage = 11, shield = 8),
+                Intent("QUAKE", damage = 16, undodgeable = true),
                 Intent("RAISE BOULDER", damage = 0, interrupt = 13),
                 Intent("BOULDER SLAM", speed = 0, damage = 27),
-                Intent("HEAVY SWIPE", speed = 1, damage = 18),
+                Intent("HEAVY SWIPE", speed = 1, damage = 19),
             ),
+            hpPercent = 100,
+            trait = "Attack dice of 1-2 hurt you.",
         ),
         EnemyId.JINX to EnemyDef(
             "Jinx Weaver",
             listOf(
-                Intent("SLOT HEX", speed = 3, damage = 11, hex = Hex.LOCK_SLOT),
-                Intent("FLIP CURSE", speed = 2, damage = 14, hex = Hex.FLIP_DIE),
+                Intent("SLOT HEX", speed = 3, damage = 12, hex = Hex.LOCK_SLOT),
+                Intent("FLIP CURSE", speed = 2, damage = 15, hex = Hex.FLIP_DIE),
                 Intent("WEAVING", damage = 0, interrupt = 12),
-                Intent("DOOM BOLT", speed = 2, damage = 24, unblockable = true),
+                Intent("DOOM BOLT", speed = 2, damage = 25, unblockable = true),
             ),
+            hpPercent = 100,
+            trait = "Locks slots and curses dice.",
         ),
         EnemyId.WARDEN to EnemyDef(
             "Iron Warden",
             listOf(
-                Intent("IRON CLEAVE", speed = 2, damage = 20),
-                Intent("FORTIFY", speed = 3, damage = 11, shield = 9),
-                Intent("CHAIN SWEEP", damage = 21, undodgeable = true),
+                Intent("IRON CLEAVE", speed = 2, damage = 21),
+                Intent("FORTIFY", speed = 3, damage = 12, shield = 9),
+                Intent("CHAIN SWEEP", damage = 22, undodgeable = true),
                 Intent("SHARPEN", damage = 0, interrupt = 18),
                 Intent("EXECUTION", speed = 1, damage = 28, unblockable = true),
             ),
+            hpPercent = 100,
+            trait = "Executes after sharpening.",
+        ),
+        EnemyId.CUTPURSE to EnemyDef(
+            "Cutpurse",
+            listOf(
+                Intent("SHIV", speed = 4, damage = 11),
+                Intent("PICKPOCKET", speed = 3, damage = 8, hex = Hex.STEAL_DIE),
+                Intent("SMOKE BOMB", speed = 3, damage = 7, shield = 9),
+                Intent("BACKSTAB", speed = 2, damage = 18),
+            ),
+            hpPercent = 85,
+            trait = "Steals your best die.",
+        ),
+        EnemyId.OOZE to EnemyDef(
+            "Grave Ooze",
+            listOf(
+                Intent("SLAP", speed = 1, damage = 14),
+                Intent("BUBBLING", damage = 0, interrupt = 12, heal = 16),
+                Intent("ENGULF", damage = 16, undodgeable = true),
+                Intent("ACID SPIT", speed = 3, damage = 13, unblockable = true),
+            ),
+            hpPercent = 90,
+            trait = "Heals unless interrupted.",
+        ),
+        EnemyId.GARGOYLE to EnemyDef(
+            "Gargoyle",
+            listOf(
+                Intent("CLAW", speed = 3, damage = 13),
+                Intent("STONE FORM", speed = 0, damage = 6, shield = 10),
+                Intent("TAKE WING", damage = 0, interrupt = 10),
+                Intent("DIVE", speed = 2, damage = 23),
+            ),
+            hpPercent = 65,
+            trait = "Attack dice of 1-3 bounce off.",
         ),
     )
 
+    /** Enemies that can be offered as a path. The first fight is always the Goblin. */
+    val roaming = listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE, EnemyId.GARGOYLE)
+
+    /** [enemy] is the default; roaming fights are replaced by the chosen path. */
     val run: List<FightDef> = listOf(
-        FightDef(EnemyId.GOBLIN, hp = 57, damageBonus = 0, gold = 20),
-        FightDef(EnemyId.JINX, hp = 66, damageBonus = 0, gold = 25),
-        FightDef(EnemyId.THORNBACK, hp = 85, damageBonus = 0, gold = 45, title = "MINI-BOSS", grantsExtraDie = true),
-        FightDef(EnemyId.GOBLIN, hp = 88, damageBonus = 1, gold = 30),
-        FightDef(EnemyId.JINX, hp = 97, damageBonus = 1, gold = 35),
-        FightDef(EnemyId.WARDEN, hp = 153, damageBonus = 0, gold = 100, title = "BOSS"),
+        FightDef(EnemyId.GOBLIN, hp = 65, damageBonus = 0, gold = 20),
+        FightDef(EnemyId.JINX, hp = 69, damageBonus = 0, gold = 25),
+        FightDef(EnemyId.THORNBACK, hp = 89, damageBonus = 0, gold = 45, title = "MINI-BOSS", grantsExtraDie = true),
+        FightDef(EnemyId.GOBLIN, hp = 97, damageBonus = 1, gold = 30),
+        FightDef(EnemyId.JINX, hp = 102, damageBonus = 1, gold = 35),
+        FightDef(EnemyId.WARDEN, hp = 161, damageBonus = 0, gold = 100, title = "BOSS"),
     )
+    /** Fights whose enemy the player picks. Before the others they pick a camp action. */
+    val roamingFights = setOf(1, 3, 4)
 }

@@ -51,6 +51,9 @@ object Combat {
         fun power(d: Die): Int {
             val metal = slot == SlotType.ATTACK &&
                 RelicId.HEAVY_METAL in state.relics && d.value >= Rules.HEAVY_METAL_MIN
+            val bounced = slot == SlotType.ATTACK &&
+                state.enemy.id == EnemyId.GARGOYLE && d.value < Rules.STONE_SKIN_MIN
+            if (bounced) return 0
             return d.value + if (metal) Rules.HEAVY_METAL_BONUS else 0
         }
         val combo = combo(state, slot)
@@ -173,6 +176,13 @@ object Combat {
 
         // The enemy only acts if both sides are still standing.
         if (enemyHp > 0 && hp > 0) {
+            if (!state.enemyStunned && !interrupted && intent.heal > 0) {
+                val gained = min(intent.heal, state.enemy.maxHp - enemyHp)
+                if (gained > 0) {
+                    enemyHp += gained
+                    step(StepKind.WIND_UP, "ENEMY +$gained HP", onEnemy = true)
+                }
+            }
             val incoming = incomingDamage(state)
             // Enemy shield lasts until its next action, then is replaced.
             enemyShield = if (state.enemyStunned) 0 else state.enemy.intent.shield
@@ -215,7 +225,7 @@ object Combat {
             incoming = incomingDamage(state),
             parry = isParry(state),
             damageTaken = state.playerHp - outcome.playerHp,
-            damageDealt = state.enemy.hp - outcome.enemyHp,
+            damageDealt = max(0, state.enemy.hp - outcome.enemyHp),
         )
     }
 }

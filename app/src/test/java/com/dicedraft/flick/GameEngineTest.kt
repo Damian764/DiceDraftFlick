@@ -107,6 +107,57 @@ class GameEngineTest {
         assertFalse(GameEngine.canAssign(s, 0, SlotType.EVADE))
     }
 
+    private fun GameState.facing(id: EnemyId) = copy(enemy = enemy.copy(id = id))
+
+    @Test fun gargoyleShrugsOffLowDice() {
+        val s = drafting(3, 6).facing(EnemyId.GARGOYLE).both(SlotType.ATTACK)
+        assertEquals(6, Combat.slotPower(s, SlotType.ATTACK))
+    }
+
+    @Test fun cutpurseStealsTheBestDie() {
+        var s = GameEngine.newRun(3)
+        s = s.copy(enemy = s.enemy.copy(intent = Intent("PICKPOCKET", 8, hex = Hex.STEAL_DIE)))
+        s = GameEngine.reduce(GameEngine.reduce(s, Action.Advance).state, Action.Advance).state
+        val stolen = s.dice.single { it.stolen }
+        assertEquals(s.dice.maxOf { it.value }, stolen.value)
+        assertFalse(GameEngine.canAssign(s, stolen.id, SlotType.ATTACK))
+    }
+
+    @Test fun oozeHealsUnlessInterrupted() {
+        val bubbling = Intent("BUBBLING", 0, interrupt = 10, heal = 16)
+        val base = drafting(6, 5, intent = bubbling)
+        val s = base.copy(enemy = base.enemy.copy(hp = 50))
+        assertEquals(66, s.end().enemy.hp)
+        assertEquals(35, s.both(SlotType.ATTACK).end().enemy.hp)
+    }
+
+    private fun atPath(fight: Int): GameState {
+        val base = drafting(6).copy(fightIndex = fight)
+        val won = base.copy(enemy = base.enemy.copy(hp = 1)).put(0, SlotType.ATTACK).end()
+        val reward = GameEngine.reduce(won, Action.Advance).state
+        return GameEngine.reduce(reward, Action.PickReward(0)).state
+    }
+
+    @Test fun pathOffersAnEliteThatIsTougher() {
+        val s = atPath(0)
+        assertEquals(listOf(PathKind.FIGHT, PathKind.ELITE), s.paths.map { it.kind })
+        val elite = GameEngine.reduce(s, Action.PickPath(1)).state
+        assertTrue(elite.elite)
+        assertEquals(s.paths[1].enemy, elite.enemy.id)
+        assertEquals(1, elite.fightIndex)
+    }
+
+    @Test fun campBeforeMiniBossAndRelicNeedsGold() {
+        val s = atPath(1)
+        assertEquals(listOf(PathKind.REST, PathKind.TRAIN, PathKind.BUY), s.paths.map { it.kind })
+        val poor = s.copy(gold = 0)
+        assertEquals(poor, GameEngine.reduce(poor, Action.PickPath(2)).state)
+        val rich = GameEngine.reduce(s.copy(gold = 100), Action.PickPath(2)).state
+        assertEquals(40, rich.gold)
+        assertEquals(EnemyId.THORNBACK, rich.enemy.id)
+        assertEquals(Rules.FLIPS_PER_FIGHT + 1, GameEngine.reduce(s, Action.PickPath(1)).state.flips)
+    }
+
     @Test fun dieCanBePulledBack() {
         val s = drafting(6).put(0, SlotType.ATTACK)
         assertNull(GameEngine.reduce(s, Action.Unassign(0)).state.dice[0].slot)
@@ -185,6 +236,7 @@ class GameEngineTest {
             val action = when (s.phase) {
                 Phase.DRAFTING -> { s = draft(s); Action.EndTurn }
                 Phase.REWARD -> Action.PickReward(0)
+                Phase.PATH -> Action.PickPath(0)
                 Phase.GAME_OVER -> return s
                 else -> Action.Advance
             }

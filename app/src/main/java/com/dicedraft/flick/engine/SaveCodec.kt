@@ -7,7 +7,7 @@ import java.util.Properties
 
 /** GameState <-> text. No Android types, so it is unit-testable on the JVM. */
 object SaveCodec {
-    private const val VERSION = "3"
+    private const val VERSION = "4"
 
     fun encode(s: GameState): String {
         val p = Properties()
@@ -24,8 +24,10 @@ object SaveCodec {
         put("intentShield", s.enemy.intent.shield); put("intentHex", s.enemy.intent.hex); put("intentSpeed", s.enemy.intent.speed)
         put("unblockable", s.enemy.intent.unblockable); put("undodgeable", s.enemy.intent.undodgeable)
         put("interrupt", s.enemy.intent.interrupt); put("pattern", s.enemy.patternStep); put("flips", s.flips)
+        put("heal", s.enemy.intent.heal); put("elite", s.elite); put("flipBonus", s.flipBonus)
+        put("paths", s.paths.joinToString(",") { "${it.kind}:${it.enemy}" })
         put("dice", s.dice.joinToString(";") {
-            "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed}"
+            "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen}"
         })
         put("relics", s.relics.joinToString(","))
         put("turnRerolls", s.turnRerolls); put("combatRerolls", s.combatRerolls)
@@ -64,7 +66,7 @@ object SaveCodec {
                 int("enemyShield"),
                 Intent(
                     str("intent"), int("intentDmg"), int("intentShield"), Hex.valueOf(str("intentHex")), int("intentSpeed"),
-                    str("unblockable").toBoolean(), str("undodgeable").toBoolean(), int("interrupt"),
+                    str("unblockable").toBoolean(), str("undodgeable").toBoolean(), int("interrupt"), int("heal"),
                 ),
                 int("pattern"),
             ),
@@ -72,13 +74,19 @@ object SaveCodec {
                 val f = row.split(',')
                 Die(
                     f[0].toInt(), DieType.valueOf(f[1]), f[2].toInt(), f[3].toInt(),
-                    if (f[4] == "-") null else SlotType.valueOf(f[4]), f[5].toBoolean(),
+                    if (f[4] == "-") null else SlotType.valueOf(f[4]), f[5].toBoolean(), f[6].toBoolean(),
                 )
             },
             relics = list("relics", ',').map { RelicId.valueOf(it) }.toSet(),
             turnRerolls = int("turnRerolls"),
             combatRerolls = int("combatRerolls"),
             flips = int("flips"),
+            elite = str("elite").toBoolean(),
+            flipBonus = int("flipBonus"),
+            paths = list("paths", ',').map {
+                val (kind, enemy) = it.split(':')
+                PathOption(PathKind.valueOf(kind), EnemyId.valueOf(enemy))
+            },
             lockedSlot = p.getProperty("locked")?.let { SlotType.valueOf(it) },
             rewards = list("rewards", ',').map {
                 val name = it.substring(2)

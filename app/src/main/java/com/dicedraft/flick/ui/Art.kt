@@ -82,6 +82,9 @@ fun EnemyArt(id: EnemyId, modifier: Modifier) {
                 EnemyId.THORNBACK -> golem(u)
                 EnemyId.JINX -> weaver(u)
                 EnemyId.WARDEN -> warden(u)
+                EnemyId.CUTPURSE -> cutpurse(u)
+                EnemyId.OOZE -> ooze(u)
+                EnemyId.GARGOYLE -> gargoyle(u)
             }
         }
     }
@@ -165,6 +168,49 @@ private fun DrawScope.warden(u: Float) {
     box(u, Color(0xFFFF4A2E), 41, 22, 18, 4, 1)
     box(u, Palette.wood, 84, 20, 5, 70, 2)
     triangle(u, Color(0xFFCDD3DB), 86, 18, 100, 8, 100, 46)
+}
+
+private fun DrawScope.cutpurse(u: Float) {
+    val cloak = Color(0xFF3E5C50)
+    triangle(u, cloak, 50, 24, 22, 92, 78, 92)
+    box(u, Color(0xFF2A2F33), 36, 78, 10, 18)
+    box(u, Color(0xFF2A2F33), 54, 78, 10, 18)
+    dot(u, cloak, 50, 34, 19)
+    box(u, Color(0xFFE0B48C), 38, 30, 24, 18, 8)
+    box(u, Color(0xFF20242A), 37, 32, 26, 7, 3)
+    dot(u, Color.White, 44, 35, 2)
+    dot(u, Color.White, 56, 35, 2)
+    dot(u, Color(0xFF8A5A2B), 76, 70, 11)
+    dot(u, Palette.gold, 76, 66, 3)
+    triangle(u, Color(0xFFD8DCE2), 24, 66, 8, 44, 30, 62)
+}
+
+private fun DrawScope.ooze(u: Float) {
+    val slime = Color(0xFF58B884)
+    drawOval(slime, Offset(14 * u, 40 * u), Size(72 * u, 56 * u))
+    dot(u, slime, 34, 48, 16)
+    dot(u, slime, 66, 54, 14)
+    dot(u, Color(0x66FFFFFF), 34, 46, 6)
+    dot(u, Color(0xFFEDE6D0), 62, 72, 9)
+    dot(u, Color(0xFF1F3B2C), 59, 71, 2)
+    dot(u, Color(0xFF1F3B2C), 65, 71, 2)
+    dot(u, Color(0xFF10261B), 40, 62, 5)
+    dot(u, Color(0xFF10261B), 56, 56, 5)
+}
+
+private fun DrawScope.gargoyle(u: Float) {
+    val stone = Color(0xFF7D7A8C)
+    val dark = Color(0xFF55536A)
+    triangle(u, dark, 40, 46, 2, 14, 14, 70)
+    triangle(u, dark, 60, 46, 98, 14, 86, 70)
+    box(u, stone, 32, 42, 36, 40, 12)
+    box(u, stone, 30, 76, 14, 20)
+    box(u, stone, 56, 76, 14, 20)
+    dot(u, stone, 50, 32, 17)
+    triangle(u, dark, 36, 24, 28, 6, 46, 18)
+    triangle(u, dark, 64, 24, 72, 6, 54, 18)
+    dot(u, Color(0xFFFF9B3D), 43, 31, 4)
+    dot(u, Color(0xFFFF9B3D), 57, 31, 4)
 }
 
 @Composable

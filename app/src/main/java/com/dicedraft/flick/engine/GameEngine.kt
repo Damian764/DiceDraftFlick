@@ -31,12 +31,13 @@ object GameEngine {
         is Action.Flip -> Transition(flip(state, action.dieId))
         Action.EndTurn -> endTurn(state)
         is Action.PickReward -> Transition(pickReward(state, action.index))
+        is Action.PickPath -> Transition(pickPath(state, action.index))
     }
 
     fun canAssign(state: GameState, dieId: Int, slot: SlotType): Boolean {
         if (state.phase != Phase.DRAFTING || slot == state.lockedSlot) return false
         val die = state.dice.find { it.id == dieId } ?: return false
-        if (die.slot == slot) return false
+        if (die.slot == slot || die.stolen) return false
         if (slot == SlotType.EVADE && !Combat.canDodge(state)) return false
         return state.diceIn(slot).size < slot.capacity
     }
@@ -63,15 +64,20 @@ object GameEngine {
         else -> state
     }
 
-    private fun startFight(state: GameState, index: Int): GameState {
+    private fun startFight(
+        state: GameState, index: Int,
+        id: EnemyId = EnemyConfig.run[index].enemy, elite: Boolean = false,
+    ): GameState {
         val fight = EnemyConfig.run[index]
-        val def = EnemyConfig.all.getValue(fight.enemy)
+        val def = EnemyConfig.all.getValue(id)
+        var hp = fight.hp * def.hpPercent / 100
+        if (elite) hp = hp * Rules.ELITE_HP_PERCENT / 100
         val fresh = state.copy(
-            fightIndex = index, turn = 1, playerShield = 0, charge = 0,
-            heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(),
+            fightIndex = index, turn = 1, playerShield = 0, charge = 0, elite = elite,
+            heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(), paths = emptyList(),
             combatRerolls = if (RelicId.QUICK_HAND in state.relics) Rules.QUICK_HAND_REROLLS else 0,
-            enemy = EnemyState(fight.enemy, def.name, fight.hp, fight.hp, 0, def.pattern.first()),
-            flips = Rules.FLIPS_PER_FIGHT,
+            enemy = EnemyState(id, def.name, hp, hp, 0, def.pattern.first()),
+            flips = Rules.FLIPS_PER_FIGHT + state.flipBonus,
         )
         return telegraph(fresh)
     }
@@ -79,13 +85,12 @@ object GameEngine {
     /** The enemy locks in its action and last turn's dice are cleared. */
     private fun telegraph(state: GameState): GameState {
         val rng = Rng(state.rngState)
-        val fight = EnemyConfig.run[state.fightIndex]
         val def = EnemyConfig.all.getValue(state.enemy.id)
         val stunned = state.heavyStrikeReady
         val intent = if (stunned) {
             Intent("STUNNED", 0)
         } else {
-            scaled(def.pattern[state.enemy.patternStep % def.pattern.size], fight)
+            scaled(def.pattern[state.enemy.patternStep % def.pattern.size], state)
         }
         val locked = if (intent.hex == Hex.LOCK_SLOT) rng.pick(SlotType.entries) else null
         return state.copy(
@@ -96,25 +101,28 @@ object GameEngine {
             heavyStrikeReady = false,
             lockedSlot = locked,
             turnRerolls = Rules.REROLLS_PER_TURN,
-            dice = state.dice.map { it.copy(slot = null, bonus = 0, hexed = false) },
+            dice = state.dice.map { it.copy(slot = null, bonus = 0, hexed = false, stolen = false) },
         )
     }
 
-    private fun scaled(intent: Intent, fight: FightDef): Intent =
-        if (intent.damage == 0) intent else intent.copy(damage = intent.damage + fight.damageBonus)
+    private fun scaled(intent: Intent, state: GameState): Intent {
+        val bonus = EnemyConfig.run[state.fightIndex].damageBonus +
+            if (state.elite) Rules.ELITE_DAMAGE_BONUS else 0
+        return if (intent.damage == 0) intent else intent.copy(damage = intent.damage + bonus)
+    }
 
     /** The move that follows the current one if it is not interrupted. */
     fun nextIntent(state: GameState): Intent {
         val pattern = EnemyConfig.all.getValue(state.enemy.id).pattern
         val ahead = if (state.enemyStunned) 0 else 1
         val next = pattern[(state.enemy.patternStep + ahead) % pattern.size]
-        return scaled(next, EnemyConfig.run[state.fightIndex])
+        return scaled(next, state)
     }
 
     /** Turns a tray die to its opposite face (a 2 becomes a 5). */
     private fun flip(state: GameState, dieId: Int): GameState {
         if (state.phase != Phase.DRAFTING || state.flips <= 0) return state
-        val die = state.dice.find { it.id == dieId && it.slot == null } ?: return state
+        val die = state.dice.find { it.id == dieId && it.slot == null && !it.stolen } ?: return state
         val turned = die.copy(face = 7 - die.face, hexed = false)
         return state.copy(flips = state.flips - 1, dice = state.dice.map { if (it.id == dieId) turned else it })
     }
@@ -126,16 +134,21 @@ object GameEngine {
             val target = rng.nextInt(dice.size)
             dice = dice.mapIndexed { i, d -> if (i == target) d.copy(face = 7 - d.face, hexed = true) else d }
         }
-        return state.copy(rngState = rng.state, phase = Phase.ROLLING, dice = loadedEdge(state.relics, dice))
+        dice = loadedEdge(state.relics, dice)
+        if (state.enemy.intent.hex == Hex.STEAL_DIE) {
+            val best = dice.maxBy { it.value }.id
+            dice = dice.map { if (it.id == best) it.copy(stolen = true) else it }
+        }
+        return state.copy(rngState = rng.state, phase = Phase.ROLLING, dice = dice)
     }
 
     /** Rerolls every die still in the tray. Slotted dice are kept. */
     private fun reroll(state: GameState): GameState {
         if (state.phase != Phase.DRAFTING || state.rerollsLeft <= 0) return state
-        if (state.dice.none { it.slot == null }) return state
+        if (state.dice.none { it.slot == null && !it.stolen }) return state
         val rng = Rng(state.rngState)
         val dice = state.dice.map {
-            if (it.slot != null) it
+            if (it.slot != null || it.stolen) it
             else it.copy(face = rng.pick(DiceConfig.faces.getValue(it.type)), bonus = 0, hexed = false)
         }
         val useTurn = state.turnRerolls > 0
@@ -149,7 +162,7 @@ object GameEngine {
 
     private fun loadedEdge(relics: Set<RelicId>, dice: List<Die>): List<Die> {
         if (RelicId.LOADED_EDGE !in relics || dice.any { it.bonus > 0 }) return dice
-        val lowest = dice.filter { it.slot == null }.minByOrNull { it.face } ?: return dice
+        val lowest = dice.filter { it.slot == null && !it.stolen }.minByOrNull { it.face } ?: return dice
         return dice.map { if (it.id == lowest.id) it.copy(bonus = 1) else it }
     }
 
@@ -186,7 +199,12 @@ object GameEngine {
 
     private fun winFight(state: GameState): GameState {
         val fight = EnemyConfig.run[state.fightIndex]
-        val paid = state.copy(gold = state.gold + fight.gold)
+        val eliteHp = if (state.elite) Rules.ELITE_MAX_HP_REWARD else 0
+        val paid = state.copy(
+            gold = state.gold + fight.gold * (if (state.elite) 2 else 1),
+            playerMaxHp = state.playerMaxHp + eliteHp,
+            playerHp = state.playerHp + eliteHp,
+        )
         if (state.fightIndex == EnemyConfig.run.lastIndex) {
             return paid.copy(afterResolve = Phase.GAME_OVER, victory = true)
         }
@@ -224,6 +242,44 @@ object GameEngine {
         val healed = chosen.copy(
             playerHp = min(chosen.playerMaxHp, chosen.playerHp + Rules.HEAL_BETWEEN_FIGHTS),
         )
-        return startFight(healed, state.fightIndex + 1)
+        return offerPaths(healed)
+    }
+
+    /** Two enemies to choose from, or a camp before the mini-boss and boss. */
+    private fun offerPaths(state: GameState): GameState {
+        val next = state.fightIndex + 1
+        val rng = Rng(state.rngState)
+        val options = if (next in EnemyConfig.roamingFights) {
+            val enemies = rng.shuffled(EnemyConfig.roaming.filter { it != state.enemy.id }).take(2)
+            listOf(PathOption(PathKind.FIGHT, enemies[0]), PathOption(PathKind.ELITE, enemies[1]))
+        } else {
+            val boss = EnemyConfig.run[next].enemy
+            listOf(PathKind.REST, PathKind.TRAIN, PathKind.BUY).map { PathOption(it, boss) }
+        }
+        return state.copy(rngState = rng.state, phase = Phase.PATH, rewards = emptyList(), paths = options)
+    }
+
+    fun canTake(state: GameState, option: PathOption): Boolean = option.kind != PathKind.BUY ||
+        (state.gold >= Rules.RELIC_PRICE && state.relics.size < RelicId.entries.size)
+
+    private fun pickPath(state: GameState, index: Int): GameState {
+        if (state.phase != Phase.PATH) return state
+        val option = state.paths.getOrNull(index) ?: return state
+        if (!canTake(state, option)) return state
+        val ready = when (option.kind) {
+            PathKind.FIGHT, PathKind.ELITE -> state
+            PathKind.REST -> state.copy(playerHp = min(state.playerMaxHp, state.playerHp + Rules.REST_HEAL))
+            PathKind.TRAIN -> state.copy(flipBonus = state.flipBonus + 1)
+            PathKind.BUY -> {
+                val rng = Rng(state.rngState)
+                val relic = rng.pick(RelicId.entries.filter { it !in state.relics })
+                state.copy(
+                    rngState = rng.state,
+                    gold = state.gold - Rules.RELIC_PRICE,
+                    relics = state.relics + relic,
+                )
+            }
+        }
+        return startFight(ready, state.fightIndex + 1, option.enemy, option.kind == PathKind.ELITE)
     }
 }

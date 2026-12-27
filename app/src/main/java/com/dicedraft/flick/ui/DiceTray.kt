@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -108,7 +109,15 @@ fun DiceTray(
                         Box(Modifier.size(cell)) {
                             if (d.slot == null) {
                                 key(d.id) {
-                                    TraySpot(
+                                    if (d.stolen) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Box(Modifier.alpha(0.3f)) { die(d, cell) }
+                                            Text(
+                                                "STOLEN", fontSize = 10.sp,
+                                                fontWeight = FontWeight.Black, color = Palette.gold,
+                                            )
+                                        }
+                                    } else TraySpot(
                                         die = d,
                                         rollKey = listOf(game.fightIndex, game.turn, game.rerollsLeft),
                                         returnFrom = bounce?.takeIf { it.first == d.id }?.second,
@@ -133,7 +142,7 @@ fun DiceTray(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TrayButton(
                 Glyph.REROLL, "REROLL", "${game.rerollsLeft} left", Palette.gold,
-                enabled = drafting && game.rerollsLeft > 0 && game.dice.any { it.slot == null },
+                enabled = drafting && game.rerollsLeft > 0 && game.dice.any { it.slot == null && !it.stolen },
                 onClick = onReroll, modifier = Modifier.weight(1f),
             )
             TrayButton(

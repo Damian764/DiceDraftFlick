@@ -53,6 +53,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(selectedDie = die) }
     }
     fun pickReward(index: Int) = apply(Action.PickReward(index))
+    fun pickPath(index: Int) = apply(Action.PickPath(index))
 
     fun newRun() {
         driver?.cancel()

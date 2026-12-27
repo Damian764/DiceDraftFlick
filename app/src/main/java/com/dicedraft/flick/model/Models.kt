@@ -1,6 +1,6 @@
 package com.dicedraft.flick.model
 
-enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, GAME_OVER }
+enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, PATH, GAME_OVER }
 
 enum class SlotType(val title: String, val capacity: Int) {
     ATTACK("ATTACK", 2),
@@ -13,9 +13,9 @@ enum class DieType { STANDARD, HEAVY, SWINGY, FROST }
 
 enum class RelicId { LOADED_EDGE, MOMENTUM, DOUBLE_DOWN, QUICK_HAND, SPIKED_SHIELD, HEAVY_METAL }
 
-enum class EnemyId { GOBLIN, THORNBACK, JINX, WARDEN }
+enum class EnemyId { GOBLIN, THORNBACK, JINX, WARDEN, CUTPURSE, OOZE, GARGOYLE }
 
-enum class Hex { NONE, LOCK_SLOT, FLIP_DIE }
+enum class Hex { NONE, LOCK_SLOT, FLIP_DIE, STEAL_DIE }
 
 enum class Combo { PAIR, RUN }
 
@@ -27,6 +27,8 @@ data class Die(
     val bonus: Int = 0,
     val slot: SlotType? = null,
     val hexed: Boolean = false,
+    /** Taken by a Cutpurse: unusable this turn. */
+    val stolen: Boolean = false,
 ) {
     val value: Int get() = face + bonus
 }
@@ -43,6 +45,8 @@ data class Intent(
     val undodgeable: Boolean = false,
     /** Deal this much HP damage this turn to cancel the next move. 0 = not a wind-up. */
     val interrupt: Int = 0,
+    /** HP the enemy regains when this move goes off. */
+    val heal: Int = 0,
 )
 
 data class EnemyState(
@@ -55,6 +59,11 @@ data class EnemyState(
     /** Position in the enemy's fixed move cycle. */
     val patternStep: Int = 0,
 )
+
+/** FIGHT and ELITE choose the next enemy. The rest are camp actions before a big fight. */
+enum class PathKind { FIGHT, ELITE, REST, TRAIN, BUY }
+
+data class PathOption(val kind: PathKind, val enemy: EnemyId)
 
 sealed interface Reward {
     data class NewDie(val type: DieType) : Reward
@@ -82,6 +91,10 @@ data class GameState(
     val combatRerolls: Int,
     val lockedSlot: SlotType?,
     val flips: Int = 0,
+    val elite: Boolean = false,
+    /** Extra Flips per fight, gained by training. */
+    val flipBonus: Int = 0,
+    val paths: List<PathOption> = emptyList(),
     val rewards: List<Reward> = emptyList(),
     /** Phase to enter once the resolve animation finishes. */
     val afterResolve: Phase? = null,
@@ -100,6 +113,7 @@ sealed interface Action {
     data class Flip(val dieId: Int) : Action
     data object EndTurn : Action
     data class PickReward(val index: Int) : Action
+    data class PickPath(val index: Int) : Action
 }
 
 enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED, HEAL, INTERRUPT, WIND_UP }

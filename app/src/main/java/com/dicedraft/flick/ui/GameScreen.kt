@@ -221,6 +221,7 @@ fun GameScreen(viewModel: GameViewModel) {
 
         when (game.phase) {
             Phase.REWARD -> RewardOverlay(game.rewards, viewModel::pickReward)
+            Phase.PATH -> PathOverlay(game, viewModel::pickPath)
             Phase.GAME_OVER -> GameOverOverlay(game, viewModel::newRun)
             else -> Unit
         }

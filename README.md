@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 22 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 27 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -38,6 +38,13 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 - Combos (two dice in a slot). Attack: pair pierces Shield, run +4. Guard: pair heals 3,
   run gives +1 Flip. Evade: pair +20%. Charge: pair +4, run +2.
 - Flip turns a tray die to its opposite face, 3 times per fight.
+
+## The run (0.6)
+- Six fights. Before fights 2, 4 and 5 you pick one of two enemies; one is an Elite
+  (more HP and damage, double gold, +5 max HP).
+- Before the mini-boss and boss you camp: rest, train (+1 Flip) or buy a relic for 60 gold.
+- Cutpurse steals your best die, Grave Ooze heals unless interrupted, Gargoyle ignores
+  Attack dice of 1-3.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

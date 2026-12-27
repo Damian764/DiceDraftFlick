@@ -59,6 +59,49 @@ class ScreenshotTest {
         compose.onNodeWithText("?").performClick()
     }
 
+    @Test fun path() = capture(
+        "8-path",
+        drafting().copy(
+            phase = Phase.PATH,
+            paths = listOf(PathOption(PathKind.FIGHT, EnemyId.OOZE), PathOption(PathKind.ELITE, EnemyId.GARGOYLE)),
+        ),
+    )
+
+    @Test fun camp() = capture(
+        "9-camp",
+        drafting().copy(
+            phase = Phase.PATH, gold = 45,
+            paths = listOf(PathKind.REST, PathKind.TRAIN, PathKind.BUY).map { PathOption(it, EnemyId.THORNBACK) },
+        ),
+    )
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun thief() {
+        val s = drafting()
+        capture(
+            "10-thief",
+            s.copy(
+                enemy = s.enemy.copy(
+                    id = EnemyId.CUTPURSE, name = "Cutpurse",
+                    intent = Intent("PICKPOCKET", 8, hex = Hex.STEAL_DIE, speed = 3),
+                ),
+                dice = s.dice.map { if (it.id == 2) it.copy(stolen = true) else it },
+            ),
+        )
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun gargoyle() {
+        val s = drafting()
+        capture(
+            "11-gargoyle",
+            s.copy(
+                elite = true,
+                enemy = s.enemy.copy(id = EnemyId.GARGOYLE, name = "Gargoyle", intent = Intent("TAKE WING", 0, interrupt = 10)),
+            ),
+        )
+    }
+
     @Test fun drafted() = capture(
         "2-drafted",
         drafting().put(0, SlotType.ATTACK).put(1, SlotType.ATTACK).put(2, SlotType.EVADE),

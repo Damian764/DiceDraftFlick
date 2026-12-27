@@ -107,6 +107,7 @@ private fun IntentPanel(game: GameState, preview: Preview) {
                         if (done) "WILL INTERRUPT" else "INTERRUPT: ${preview.damageDealt} / ${intent.interrupt}",
                         fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = tint,
                     )
+                    if (intent.heal > 0) Text("or it heals ${intent.heal}", fontSize = 10.sp, lineHeight = 12.sp, color = Color.White)
                     Box(Modifier.width(120.dp).height(5.dp).background(Color(0x55FFFFFF))) {
                         val f = (preview.damageDealt.toFloat() / intent.interrupt).coerceIn(0f, 1f)
                         Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(tint))
@@ -118,6 +119,7 @@ private fun IntentPanel(game: GameState, preview: Preview) {
                     if (intent.shield > 0) Chip("+${intent.shield} SHIELD", Palette.shield)
                     if (intent.hex == Hex.LOCK_SLOT) Chip("LOCKS ${game.lockedSlot?.title}", Palette.charge)
                     if (intent.hex == Hex.FLIP_DIE) Chip("FLIPS A DIE", Palette.charge)
+                    if (intent.hex == Hex.STEAL_DIE) Chip("STEALS A DIE", Palette.charge)
                 }
             }
         }
@@ -154,7 +156,7 @@ fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Pre
             Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val title = EnemyConfig.run[game.fightIndex].title
+            val title = if (game.elite) "ELITE" else EnemyConfig.run[game.fightIndex].title
             Text(
                 if (title.isEmpty()) enemy.name else "$title · ${enemy.name}",
                 fontSize = 15.sp, fontWeight = FontWeight.Black, color = Palette.parchment,
@@ -166,6 +168,12 @@ fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Pre
             Spacer(Modifier.height(4.dp))
             IntentPanel(game, preview)
             Text(nextText(game), fontSize = 11.sp, color = Color(0xB3F4EBD8))
+            if (enemy.id == EnemyId.GARGOYLE || enemy.id == EnemyId.THORNBACK) {
+                Text(
+                    EnemyConfig.all.getValue(enemy.id).trait,
+                    fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.gold,
+                )
+            }
             EnemyArt(
                 enemy.id,
                 Modifier.weight(1f).fillMaxWidth().graphicsLayer {
