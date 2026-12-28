@@ -6,6 +6,12 @@ import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.MapGen
+import com.dicedraft.flick.engine.RunOutcome
+import com.dicedraft.flick.engine.Progress
+import com.dicedraft.flick.engine.ProgressCodec
+import com.dicedraft.flick.engine.RunRecord
+import com.dicedraft.flick.engine.Settings
+import com.dicedraft.flick.engine.Tracker
 import com.dicedraft.flick.engine.SaveCodec
 import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.model.*
@@ -235,6 +241,80 @@ class GameEngineTest {
         val s = drafting(6).copy(phase = Phase.REWARD, rewards = listOf(Reward.NewRelic(RelicId.VITALITY)))
         val after = GameEngine.reduce(s, Action.PickReward(0)).state
         assertEquals(Rules.PLAYER_HP + Rules.VITALITY_HP, after.playerMaxHp)
+    }
+
+    private fun endTurnTracked(s: GameState, progress: Progress = Progress()): Progress {
+        val result = GameEngine.reduce(s, Action.EndTurn)
+        return Tracker.observe(progress, s, result.state, result.steps, now = 5)
+    }
+
+    @Test fun killsAndParriesAreCounted() {
+        val s = drafting(5).put(0, SlotType.ATTACK)
+        val killed = endTurnTracked(s.copy(enemy = s.enemy.copy(hp = 1)))
+        assertEquals(1, killed.kills[EnemyId.GOBLIN])
+        assertTrue(killed.history.isEmpty())
+        assertEquals(1, endTurnTracked(drafting(5, 3).both(SlotType.GUARD)).parries)
+    }
+
+    @Test fun deathIsRecordedOnce() {
+        val s = drafting(1).copy(playerHp = 1)
+        val p = endTurnTracked(s)
+        assertEquals(RunOutcome.DIED, p.history.single().outcome)
+        assertEquals(1, p.runs)
+        val over = GameEngine.reduce(s, Action.EndTurn).state
+        assertEquals(p, Tracker.abandon(p, over, 9))
+    }
+
+    @Test fun winningTheRunOpensTheNextLevel() {
+        val base = drafting(6).copy(fightIndex = EnemyConfig.run.lastIndex, level = 1)
+        val s = base.copy(enemy = base.enemy.copy(hp = 1)).put(0, SlotType.ATTACK)
+        val p = endTurnTracked(s)
+        assertEquals(1, p.wins)
+        assertEquals(2, p.unlockedLevel)
+    }
+
+    @Test fun onlyAStartedRunCountsAsAbandoned() {
+        val fresh = GameEngine.newRun("ABC")
+        assertEquals(0, Tracker.abandon(Progress(), fresh, 1).runs)
+        assertEquals(RunOutcome.ABANDONED, Tracker.abandon(Progress(), fresh.copy(turn = 3), 1).history.single().outcome)
+    }
+
+    @Test fun unlocksFollowProgress() {
+        val none = Progress()
+        assertFalse(none.isOpen(HeroId.ROGUE))
+        assertTrue(none.isOpen(HeroId.KNIGHT))
+        assertTrue(RelicId.EMBERS in none.lockedRelics)
+        val some = none.copy(kills = mapOf(EnemyId.THORNBACK to 1, EnemyId.GOBLIN to 4))
+        assertTrue(some.isOpen(HeroId.ROGUE))
+        assertFalse(RelicId.EMBERS in some.lockedRelics)
+        assertTrue(none.copy(settings = Settings(unlockAll = true)).lockedRelics.isEmpty())
+    }
+
+    @Test fun lockedRelicsAreNeverOffered() {
+        val locked = RelicId.entries.drop(1).toSet()
+        for (seed in 1..60) {
+            var s = GameEngine.newRun("R$seed", lockedRelics = locked)
+            s = s.copy(phase = Phase.DRAFTING, enemy = s.enemy.copy(hp = 1), dice = listOf(Die(0, DieType.STANDARD, 6)))
+            val after = s.put(0, SlotType.ATTACK).end()
+            after.rewards.filterIsInstance<Reward.NewRelic>().forEach { assertEquals(RelicId.entries.first(), it.id) }
+        }
+    }
+
+    @Test fun progressSurvivesSaving() {
+        val run = RunRecord(7, "ABC", HeroId.ROGUE, 2, RunOutcome.WON, 6, EnemyId.WARDEN, setOf(RelicId.MOMENTUM))
+        val p = Progress(
+            unlockedLevel = 2, runs = 3, wins = 1, kills = mapOf(EnemyId.OOZE to 2),
+            seenEnemies = setOf(EnemyId.OOZE), seenRelics = setOf(RelicId.EMBERS), parries = 4, dodges = 5,
+            heavyStrikes = 6, bestFight = 6, history = listOf(run), settings = Settings(sound = false, fast = true),
+        )
+        assertEquals(p, ProgressCodec.decode(ProgressCodec.encode(p)))
+        assertEquals(Progress(), ProgressCodec.decode("garbage"))
+    }
+
+    @Test fun aSaveWithoutLockedRelicsStillLoads() {
+        val s = GameEngine.newRun("OLD")
+        val old = SaveCodec.encode(s).lines().filterNot { it.startsWith("lockedRelics") }.joinToString("\n")
+        assertEquals(s, SaveCodec.decode(old))
     }
 
     @Test fun dieCanBePulledBack() {

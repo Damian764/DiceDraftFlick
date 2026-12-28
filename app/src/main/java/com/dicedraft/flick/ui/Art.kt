@@ -33,8 +33,8 @@ private fun idle(millis: Int): () -> Int {
 }
 
 @Composable
-fun EnemyArt(id: EnemyId, modifier: Modifier, animate: Boolean = true) {
-    PixelSprite(spriteOf(id), modifier, if (animate) idle(1100) else ({ 0 }))
+fun EnemyArt(id: EnemyId, modifier: Modifier, animate: Boolean = true, tint: Color? = null) {
+    PixelSprite(spriteOf(id), modifier, if (animate) idle(1100) else ({ 0 }), tint)
 }
 
 @Composable

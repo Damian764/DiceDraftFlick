@@ -33,6 +33,8 @@ import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.MapGen
+import com.dicedraft.flick.engine.Progress
+import com.dicedraft.flick.engine.Unlock
 import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.model.*
 import com.dicedraft.flick.ui.theme.Palette
@@ -137,9 +139,10 @@ private fun levelText(level: Int) = when (level) {
 
 /** Seed of this run, and starting another one. [confirm] guards a run in progress. */
 @Composable
-fun SeedPanel(game: GameState, unlocked: Int, confirm: Boolean, onNewRun: (String, HeroId, Int) -> Unit) {
+fun SeedPanel(game: GameState, progress: Progress, confirm: Boolean, onNewRun: (String, HeroId, Int) -> Unit) {
+    val unlocked = progress.maxLevel
     val seed = game.seed
-    var hero by remember { mutableStateOf(game.hero) }
+    var hero by remember { mutableStateOf(game.hero.takeIf { progress.isOpen(it) } ?: HeroId.KNIGHT) }
     var level by remember { mutableStateOf(game.level.coerceAtMost(unlocked)) }
     var typed by remember { mutableStateOf("") }
     var armed by remember { mutableStateOf(false) }
@@ -154,17 +157,18 @@ fun SeedPanel(game: GameState, unlocked: Int, confirm: Boolean, onNewRun: (Strin
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeroId.entries.forEach { id ->
+                val open = progress.isOpen(id)
                 Column(
                     Modifier.weight(1f)
                         .background(if (id == hero) Color(0xFF4A3A1C) else Palette.panel, PixelShape())
                         .border(2.dp, if (id == hero) Palette.gold else Palette.stone, PixelShape())
-                        .clickable { hero = id; armed = false }
+                        .clickable(enabled = open) { hero = id; armed = false }
                         .padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    HeroArt(Modifier.size(56.dp), id, animate = false)
+                    HeroArt(Modifier.size(56.dp).alpha(if (open) 1f else 0.25f), id, animate = false)
                     Text(
-                        HeroConfig.all.getValue(id).title, fontSize = 12.sp,
+                        if (open) HeroConfig.all.getValue(id).title else "LOCKED", fontSize = 12.sp,
                         fontWeight = FontWeight.Black, color = Palette.parchment, maxLines = 1,
                     )
                 }
@@ -172,6 +176,12 @@ fun SeedPanel(game: GameState, unlocked: Int, confirm: Boolean, onNewRun: (Strin
         }
         val picked = HeroConfig.all.getValue(hero)
         Text("${picked.hp} HP. ${picked.description}", fontSize = 12.sp, color = Palette.parchment)
+        Unlock.entries.filter { it.hero != null && !progress.isOpen(it) }.forEach {
+            Text(
+                "${HeroConfig.all.getValue(it.hero!!).title}: ${it.requirement}",
+                fontSize = 11.sp, color = Palette.parchment.copy(alpha = 0.6f),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(shape = PixelShape(), onClick = { level--; armed = false }, enabled = level > 0) { Text("-") }
             Text(
@@ -216,7 +226,8 @@ fun MapOverlay(
     game: GameState,
     onPick: (Int) -> Unit,
     onNewRun: (String, HeroId, Int) -> Unit,
-    unlocked: Int,
+    progress: Progress,
+    onMenu: () -> Unit,
     onClose: (() -> Unit)?,
 ) = Column(
     Modifier.fillMaxSize().background(Palette.night)
@@ -242,7 +253,7 @@ fun MapOverlay(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
         ) {
-            SeedPanel(game, unlocked, confirm = true, onNewRun = onNewRun)
+            SeedPanel(game, progress, confirm = true, onNewRun = onNewRun)
         }
         OutlinedButton(shape = PixelShape(), onClick = { seeds = false }, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE MAP") }
     } else {
@@ -274,6 +285,8 @@ fun MapOverlay(
             OutlinedButton(shape = PixelShape(), onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text("HERO / NEW RUN") }
             if (onClose != null) {
                 OutlinedButton(shape = PixelShape(), onClick = onClose, modifier = Modifier.weight(1f)) { Text("CLOSE MAP") }
+            } else {
+                OutlinedButton(shape = PixelShape(), onClick = onMenu, modifier = Modifier.weight(1f)) { Text("MAIN MENU") }
             }
         }
     }

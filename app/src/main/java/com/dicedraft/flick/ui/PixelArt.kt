@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
@@ -50,7 +52,7 @@ private fun bitmapOf(rows: List<String>): ImageBitmap {
  * [bob] lifts it by that many sprite pixels.
  */
 @Composable
-fun PixelSprite(rows: List<String>, modifier: Modifier, bob: () -> Int = { 0 }) {
+fun PixelSprite(rows: List<String>, modifier: Modifier, bob: () -> Int = { 0 }, tint: Color? = null) {
     val image = remember(rows) { bitmapOf(rows) }
     Canvas(modifier) {
         val fit = minOf(size.width / image.width, size.height / image.height)
@@ -62,6 +64,7 @@ fun PixelSprite(rows: List<String>, modifier: Modifier, bob: () -> Int = { 0 }) 
             dstOffset = IntOffset(((size.width - w) / 2).toInt(), (size.height - h).toInt() - bob() * scale),
             dstSize = IntSize(w, h),
             filterQuality = FilterQuality.None,
+            colorFilter = tint?.let { ColorFilter.tint(it) },
         )
     }
 }

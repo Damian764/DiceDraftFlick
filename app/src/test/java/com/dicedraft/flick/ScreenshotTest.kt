@@ -8,8 +8,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.Progress
+import com.dicedraft.flick.engine.ProgressCodec
+import com.dicedraft.flick.engine.RunOutcome
+import com.dicedraft.flick.engine.RunRecord
 import com.dicedraft.flick.engine.SaveCodec
 import com.dicedraft.flick.model.*
+import com.dicedraft.flick.ui.App
 import com.dicedraft.flick.ui.GameScreen
 import com.dicedraft.flick.ui.theme.DiceDraftTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -39,6 +44,58 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(800)
         compose.onRoot().captureRoboImage("build/screens/$name.png")
     }
+
+    /** The whole app, starting on the menu, with some history behind it. */
+    private fun menu(name: String, progress: Progress = sample(), then: () -> Unit = {}) {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        File(app.filesDir, "run.save").writeText(SaveCodec.encode(drafting().copy(turn = 3)))
+        File(app.filesDir, "progress.save").writeText(ProgressCodec.encode(progress))
+        val viewModel = GameViewModel(app)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { DiceDraftTheme { App(viewModel) } }
+        compose.mainClock.advanceTimeBy(500)
+        then()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    private fun sample() = Progress(
+        unlockedLevel = 1, runs = 4, wins = 1, bestFight = 6, parries = 3, dodges = 7,
+        kills = mapOf(EnemyId.GOBLIN to 6, EnemyId.JINX to 4, EnemyId.THORNBACK to 2),
+        seenEnemies = setOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.THORNBACK),
+        seenRelics = setOf(RelicId.MOMENTUM, RelicId.VITALITY),
+        history = listOf(
+            RunRecord(0, "K7M2QX", HeroId.ROGUE, 1, RunOutcome.DIED, 4, EnemyId.GOBLIN, setOf(RelicId.VITALITY)),
+            RunRecord(0, "7", HeroId.KNIGHT, 0, RunOutcome.WON, 6, EnemyId.WARDEN, setOf(RelicId.MOMENTUM)),
+            RunRecord(0, "ABC", HeroId.KNIGHT, 0, RunOutcome.ABANDONED, 2, EnemyId.JINX, emptySet()),
+        ),
+    )
+
+    private fun tap(text: String) {
+        compose.onNodeWithText(text).performClick()
+        compose.mainClock.advanceTimeBy(500)
+    }
+
+    @Test fun mainMenu() = menu("15-menu")
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallMenu() = menu("16-menu-small")
+
+    @Test fun codex() = menu("17-codex") { tap("CODEX") }
+
+    @Test fun codexRelics() = menu("18-codex-relics") { tap("CODEX"); tap("RELICS") }
+
+    @Test fun unlocks() = menu("19-unlocks") { tap("UNLOCKS") }
+
+    @Test fun history() = menu("20-history") {
+        tap("HISTORY")
+        tap("Cleared the dungeon")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun settings() = menu("21-settings") { tap("SETTINGS") }
+
+    @Test fun continueRun() = menu("22-continue") { tap("CONTINUE") }
 
     private fun drafting(): GameState {
         var s = GameEngine.newRun(7)

@@ -3,9 +3,12 @@ package com.dicedraft.flick
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.data.SaveRepository
 import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.Progress
+import com.dicedraft.flick.engine.Settings
+import com.dicedraft.flick.engine.Tracker
+import com.dicedraft.flick.engine.Unlock
 import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.model.*
 import kotlinx.coroutines.Job
@@ -22,13 +25,20 @@ data class UiState(
     val step: ResolveStep? = null,
     val stepNumber: Int = 0,
     val selectedDie: Int? = null,
-    val unlockedLevel: Int = 0,
+    val progress: Progress = Progress(),
+    /** Unlocked during this run, to announce when it ends. */
+    val fresh: List<Unlock> = emptyList(),
+    val screen: Screen = Screen.MENU,
 )
+
+enum class Screen { MENU, GAME, NEW_RUN, CODEX, UNLOCKS, HISTORY, SETTINGS }
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = SaveRepository(app)
     private val _ui = MutableStateFlow(
-        UiState(repository.load() ?: GameEngine.newRun(seed()), unlockedLevel = repository.unlockedLevel()),
+        repository.loadProgress().let { progress ->
+            UiState(repository.load() ?: freshRun("", HeroId.KNIGHT, 0, progress), progress = progress)
+        },
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
     private var driver: Job? = null
@@ -38,6 +48,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         repository.save(game)
         // A save made mid-animation already holds the result, so just move on.
         if (game.phase == Phase.RESOLVING) apply(Action.Advance) else drive()
+    }
+
+    fun show(screen: Screen) = _ui.update { it.copy(screen = screen, selectedDie = null) }
+
+    fun changeSettings(settings: Settings) = keep(_ui.value.progress.copy(settings = settings))
+
+    /** Forgets unlocks, codex and history. Settings and the current run stay. */
+    fun resetProgress() {
+        keep(Progress(settings = _ui.value.progress.settings))
     }
 
     fun selectDie(id: Int?) = _ui.update { it.copy(selectedDie = if (it.selectedDie == id) null else id) }
@@ -63,12 +82,30 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** A blank seed starts a random run. */
     fun newRun(typed: String, hero: HeroId, level: Int) {
         driver?.cancel()
-        val game = GameEngine.newRun(
-            Seeds.clean(typed).ifEmpty { seed() }, hero, level.coerceIn(0, repository.unlockedLevel()),
-        )
+        val progress = Tracker.abandon(_ui.value.progress, _ui.value.game, System.currentTimeMillis())
+        val game = freshRun(typed, hero, level, progress)
         repository.save(game)
-        _ui.value = UiState(game, unlockedLevel = repository.unlockedLevel())
+        _ui.value = UiState(game, progress = progress, screen = Screen.GAME)
+        keep(Tracker.observe(progress, game, game))
         drive()
+    }
+
+    private fun freshRun(typed: String, hero: HeroId, level: Int, progress: Progress): GameState =
+        GameEngine.newRun(
+            Seeds.clean(typed).ifEmpty { seed() },
+            hero.takeIf { progress.isOpen(it) } ?: HeroId.KNIGHT,
+            level.coerceIn(0, progress.maxLevel),
+            progress.lockedRelics,
+        )
+
+    private fun keep(progress: Progress) {
+        val old = _ui.value.progress
+        // Turning "unlock all" on or off is not an achievement.
+        val earned = if (progress.settings != old.settings) emptyList() else {
+            Unlock.entries.filter { progress.isOpen(it) && !old.isOpen(it) }
+        }
+        _ui.update { it.copy(progress = progress, fresh = it.fresh + earned) }
+        repository.saveProgress(progress)
     }
 
     fun endTurn() {
@@ -77,9 +114,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val result = GameEngine.reduce(before, Action.EndTurn)
         // Persist the outcome first, so closing the app mid-animation loses nothing.
         repository.save(result.state)
-        if (result.state.victory) {
-            repository.unlockLevel(minOf(result.state.level + 1, Rules.MAX_LEVEL))
-        }
+        keep(Tracker.observe(_ui.value.progress, before, result.state, result.steps, System.currentTimeMillis()))
         driver?.cancel()
         driver = viewModelScope.launch {
             // Keep the old numbers on screen until each step lands.
@@ -87,11 +122,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 StepKind.STUNNED, "", false, before.playerHp, before.playerShield,
                 before.enemy.hp, before.enemy.shield, before.charge,
             )
-            _ui.value = UiState(result.state, step = opening, unlockedLevel = repository.unlockedLevel())
-            delay(150)
+            _ui.update { it.copy(game = result.state, step = opening, stepNumber = 0, selectedDie = null) }
+            val fast = _ui.value.progress.settings.fast
+            delay(if (fast) 60 else 150)
             result.steps.forEachIndexed { i, step ->
                 _ui.update { it.copy(step = step, stepNumber = i + 1) }
-                delay(650)
+                delay(if (fast) 300 else 650)
             }
             _ui.update { it.copy(step = null, stepNumber = 0) }
             apply(Action.Advance)
@@ -102,16 +138,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val current = _ui.value.game
         val next = GameEngine.reduce(current, action).state
         if (next == current) return
-        _ui.value = UiState(next, unlockedLevel = repository.unlockedLevel())
+        _ui.update { it.copy(game = next, step = null, stepNumber = 0, selectedDie = null) }
         repository.save(next)
+        val progress = Tracker.observe(_ui.value.progress, current, next)
+        if (progress != _ui.value.progress) keep(progress)
         drive()
     }
 
     /** Runs the phases that need no input. */
     private fun drive() {
         val wait = when (_ui.value.game.phase) {
-            Phase.TELEGRAPH -> 700L
-            Phase.ROLLING -> 650L
+            Phase.TELEGRAPH -> if (_ui.value.progress.settings.fast) 300L else 700L
+            Phase.ROLLING -> if (_ui.value.progress.settings.fast) 300L else 650L
             Phase.NEXT_TURN -> 200L
             else -> return
         }

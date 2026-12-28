@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,8 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.config.DiceConfig
+import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.RelicConfig
 import com.dicedraft.flick.config.Rules
+import com.dicedraft.flick.engine.Progress
+import com.dicedraft.flick.engine.Unlock
 import com.dicedraft.flick.model.*
 import com.dicedraft.flick.ui.theme.Palette
 
@@ -67,15 +71,25 @@ fun RewardOverlay(rewards: List<Reward>, onPick: (Int) -> Unit) = Scrim {
 }
 
 @Composable
-fun GameOverOverlay(game: GameState, unlocked: Int, onNewRun: (String, HeroId, Int) -> Unit) = Scrim {
+fun GameOverOverlay(
+    game: GameState, progress: Progress, fresh: List<Unlock>,
+    onNewRun: (String, HeroId, Int) -> Unit, onMenu: () -> Unit,
+) = Scrim {
     Text(
         if (game.victory) "DUNGEON CLEARED" else "YOU FELL",
         fontSize = 30.sp, fontWeight = FontWeight.Black,
         color = if (game.victory) Palette.gold else Palette.blood,
     )
     Text("Fight ${game.fightIndex + 1} · Run gold ${game.gold}", color = Palette.parchment)
-    SeedPanel(game, unlocked, confirm = false, onNewRun = onNewRun)
+    fresh.forEach {
+        Text("UNLOCKED: ${unlockTitle(it)}", fontWeight = FontWeight.Black, color = Palette.gold)
+    }
+    SeedPanel(game, progress, confirm = false, onNewRun = onNewRun)
+    OutlinedButton(onClick = onMenu, shape = PixelShape(), modifier = Modifier.fillMaxWidth()) { Text("MAIN MENU") }
 }
+
+fun unlockTitle(unlock: Unlock): String = unlock.hero?.let { HeroConfig.all.getValue(it).title }
+    ?: RelicConfig.all.getValue(unlock.relic!!).title
 
 @Composable
 fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
@@ -88,6 +102,15 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
             }
         }
     }
+    RulesContent()
+    Button(onClick = onClose, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text("BACK TO THE FIGHT", fontWeight = FontWeight.Black)
+    }
+}
+
+/** Combos and core rules, shared by the help overlay and the codex. */
+@Composable
+internal fun ColumnScope.RulesContent() {
     Text("COMBOS", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
     Text("Two dice in one slot. Pair: 3+3. Run: 3+4.", fontSize = 13.sp, color = Palette.parchment)
     val rows = listOf(
@@ -109,7 +132,4 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
             "Flip: turns a tray die to its opposite face. A full Charge meter stuns.",
         fontSize = 13.sp, color = Palette.parchment,
     )
-    Button(onClick = onClose, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-        Text("BACK TO THE FIGHT", fontWeight = FontWeight.Black)
-    }
 }

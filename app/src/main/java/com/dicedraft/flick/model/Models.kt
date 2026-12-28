@@ -117,6 +117,8 @@ data class GameState(
     val hero: HeroId = HeroId.KNIGHT,
     /** Difficulty, 0 is normal. */
     val level: Int = 0,
+    /** Relics not yet unlocked when the run began. */
+    val lockedRelics: Set<RelicId> = emptySet(),
     /** Current position on the map. */
     val row: Int = 0,
     val col: Int = 0,

@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.dicedraft.flick.ui.GameScreen
+import com.dicedraft.flick.ui.App
 import com.dicedraft.flick.ui.theme.DiceDraftTheme
 
 class MainActivity : ComponentActivity() {
@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DiceDraftTheme { GameScreen(viewModel) }
+            DiceDraftTheme { App(viewModel) }
         }
     }
 }

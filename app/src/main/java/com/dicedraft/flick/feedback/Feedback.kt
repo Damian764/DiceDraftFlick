@@ -7,9 +7,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.dicedraft.flick.model.StepKind
 
 /** Placeholder beeps. Swap for SoundPool samples once there are audio assets. */
-class SoundHooks {
+class SoundHooks(enabled: Boolean = true) {
     private val tone: ToneGenerator? =
-        runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 45) }.getOrNull()
+        if (!enabled) null else runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 45) }.getOrNull()
 
     fun place() = play(ToneGenerator.TONE_PROP_BEEP, 35)
     fun reject() = play(ToneGenerator.TONE_PROP_NACK, 90)

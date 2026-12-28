@@ -29,7 +29,7 @@ object SaveCodec {
         put("dice", s.dice.joinToString(";") {
             "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen}"
         })
-        put("relics", s.relics.joinToString(","))
+        put("relics", s.relics.joinToString(",")); put("lockedRelics", s.lockedRelics.joinToString(","))
         put("turnRerolls", s.turnRerolls); put("combatRerolls", s.combatRerolls)
         put("locked", s.lockedSlot)
         put("rewards", s.rewards.joinToString(",") {
@@ -79,6 +79,9 @@ object SaveCodec {
             },
             relics = list("relics", ',').map { RelicId.valueOf(it) }.toSet(),
             turnRerolls = int("turnRerolls"),
+            // Absent in saves from 0.9.
+            lockedRelics = p.getProperty("lockedRelics").orEmpty().split(',')
+                .filter { it.isNotEmpty() }.map { RelicId.valueOf(it) }.toSet(),
             combatRerolls = int("combatRerolls"),
             flips = int("flips"),
             elite = str("elite").toBoolean(),

@@ -13,13 +13,15 @@ object GameEngine {
 
     fun newRun(seed: Long): GameState = newRun(seed.toString())
 
-    fun newRun(seed: String, hero: HeroId = HeroId.KNIGHT, level: Int = 0): GameState {
+    fun newRun(
+        seed: String, hero: HeroId = HeroId.KNIGHT, level: Int = 0, lockedRelics: Set<RelicId> = emptySet(),
+    ): GameState {
         val hp = HeroConfig.all.getValue(hero).hp
         val dice = List(Rules.STARTING_DICE) { Die(it, DieType.STANDARD) }
         val placeholder = EnemyState(EnemyId.GOBLIN, "", 1, 1, 0, Intent("", 0))
         val blank = GameState(
             rngState = 0, seed = seed, phase = Phase.TELEGRAPH, fightIndex = 0, turn = 1, gold = 0,
-            playerHp = hp, playerMaxHp = hp, hero = hero, level = level, playerShield = 0,
+            playerHp = hp, playerMaxHp = hp, hero = hero, level = level, lockedRelics = lockedRelics, playerShield = 0,
             charge = 0, heavyStrikeReady = false, enemyStunned = false, enemy = placeholder,
             dice = dice, relics = emptySet(), turnRerolls = 0, combatRerolls = 0, lockedSlot = null,
         )
@@ -232,7 +234,7 @@ object GameEngine {
                 add(Reward.NewDie(DieType.SWINGY))
                 add(Reward.NewDie(DieType.FROST))
             }
-            RelicId.entries.filter { it !in paid.relics }.forEach { add(Reward.NewRelic(it)) }
+            relicPool(paid).forEach { add(Reward.NewRelic(it)) }
         }
         val rng = Rng(Seeds.mix(paid.seed, paid.row, paid.col, -1))
         return paid.copy(
@@ -275,8 +277,11 @@ object GameEngine {
         return map[state.row][state.col].next.map { next[it] }
     }
 
+    private fun relicPool(state: GameState): List<RelicId> =
+        RelicId.entries.filter { it !in state.relics && it !in state.lockedRelics }
+
     fun canAfford(state: GameState): Boolean =
-        state.gold >= Rules.RELIC_PRICE && state.relics.size < RelicId.entries.size
+        state.gold >= Rules.RELIC_PRICE && relicPool(state).isNotEmpty()
 
     /** A shop you cannot use is closed, unless there is no other way forward. */
     fun canTake(state: GameState, node: MapNode): Boolean =
@@ -298,7 +303,7 @@ object GameEngine {
             )
             NodeKind.SHOP -> if (!canAfford(state)) moved else {
                 val rng = Rng(Seeds.mix(state.seed, node.row, node.col, -2))
-                val relic = rng.pick(RelicId.entries.filter { it !in state.relics })
+                val relic = rng.pick(relicPool(state))
                 gain(moved.copy(gold = state.gold - Rules.RELIC_PRICE), relic)
             }
         }

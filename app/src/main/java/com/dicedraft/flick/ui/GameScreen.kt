@@ -1,7 +1,10 @@
 package com.dicedraft.flick.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dicedraft.flick.GameViewModel
+import com.dicedraft.flick.Screen
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
@@ -39,8 +43,9 @@ fun GameScreen(viewModel: GameViewModel) {
     val game = ui.game
     val step = ui.step
     val haptics = LocalHapticFeedback.current
-    val sound = remember { SoundHooks() }
-    DisposableEffect(Unit) { onDispose { sound.release() } }
+    val settings = ui.progress.settings
+    val sound = remember(settings.sound) { SoundHooks(settings.sound) }
+    DisposableEffect(sound) { onDispose { sound.release() } }
 
     val drag = remember { DragState() }
     var bounce by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
@@ -58,7 +63,7 @@ fun GameScreen(viewModel: GameViewModel) {
         val heavy = step.kind in listOf(
             StepKind.ATTACK, StepKind.ENEMY_HIT, StepKind.PARRY, StepKind.HEAVY_STRIKE, StepKind.THORNS,
         )
-        if (heavy) {
+        if (heavy && settings.shake) {
             kotlinx.coroutines.delay(70)
             for (x in listOf(18f, -14f, 9f, -5f, 0f)) shake.animateTo(x, tween(35))
         }
@@ -73,6 +78,15 @@ fun GameScreen(viewModel: GameViewModel) {
     val preview = Combat.preview(previewState)
     var help by rememberSaveable { mutableStateOf(false) }
     var showMap by rememberSaveable { mutableStateOf(false) }
+    val toMenu = { viewModel.show(Screen.MENU) }
+    // Back closes what is open first, then leaves for the menu. The run is saved.
+    BackHandler {
+        when {
+            help -> help = false
+            showMap -> showMap = false
+            else -> toMenu()
+        }
+    }
 
     fun place(dieId: Int, slot: SlotType): Boolean {
         val ok = viewModel.assign(dieId, slot)
@@ -128,6 +142,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                MenuButton(toMenu)
                 Text(
                     "FLOOR ${game.fightIndex / Rules.WAVES_PER_FLOOR + 1} · " +
                         "WAVE ${game.fightIndex % Rules.WAVES_PER_FLOOR + 1}/${Rules.WAVES_PER_FLOOR}",
@@ -241,18 +256,33 @@ fun GameScreen(viewModel: GameViewModel) {
 
         when (game.phase) {
             Phase.REWARD -> RewardOverlay(game.rewards, viewModel::pickReward)
-            Phase.PATH -> MapOverlay(game, viewModel::pickPath, viewModel::newRun, ui.unlockedLevel, onClose = null)
-            Phase.GAME_OVER -> GameOverOverlay(game, ui.unlockedLevel, viewModel::newRun)
+            Phase.PATH -> MapOverlay(game, viewModel::pickPath, viewModel::newRun, ui.progress, toMenu, onClose = null)
+            Phase.GAME_OVER -> GameOverOverlay(game, ui.progress, ui.fresh, viewModel::newRun, toMenu)
             else -> if (showMap) {
                 MapOverlay(
                     game, viewModel::pickPath,
                     onNewRun = { seed, hero, level -> showMap = false; viewModel.newRun(seed, hero, level) },
-                    unlocked = ui.unlockedLevel,
+                    progress = ui.progress,
+                    onMenu = toMenu,
                     onClose = { showMap = false },
                 )
             }
         }
         if (help) HelpOverlay(game) { help = false }
+    }
+}
+
+/** Three bars, drawn because the pixel font has no menu glyph. */
+@Composable
+private fun MenuButton(onClick: () -> Unit) {
+    Column(
+        Modifier.size(26.dp).background(Palette.panel, PixelShape())
+            .clickable(onClickLabel = "Main menu", onClick = onClick)
+            .semantics { contentDescription = "Main menu" }
+            .padding(6.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        repeat(3) { Box(Modifier.fillMaxWidth().height(3.dp).background(Palette.parchment)) }
     }
 }
 

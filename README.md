@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 38 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 46 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -54,6 +54,12 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
   as HP drops, one Evade slot).
 - 20 relics; **?** in the top bar lists the ones you own.
 - Winning unlocks the next of 3 difficulty levels.
+
+## Menu (0.10)
+- The app opens on a menu: Continue, New run, Codex, Unlocks, History, Settings.
+- Unlocks: Rogue (beat a mini-boss), Berserker (15 kills) and six relics. Levels open by winning.
+- Android back, or the three-bar button in a fight, returns to the menu; the run is saved.
+- Settings: sound, vibration, screen shake, fast animations, unlock everything, reset progress.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

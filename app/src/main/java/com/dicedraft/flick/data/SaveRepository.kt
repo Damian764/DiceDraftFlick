@@ -2,6 +2,8 @@ package com.dicedraft.flick.data
 
 import android.content.Context
 import android.util.AtomicFile
+import com.dicedraft.flick.engine.Progress
+import com.dicedraft.flick.engine.ProgressCodec
 import com.dicedraft.flick.engine.SaveCodec
 import com.dicedraft.flick.model.GameState
 import java.io.File
@@ -17,28 +19,34 @@ class SaveRepository(context: Context) {
     fun load(): GameState? =
         runCatching { SaveCodec.decode(file.readFully().toString(Charsets.UTF_8)) }.getOrNull()
 
-    fun save(state: GameState) {
-        val bytes = SaveCodec.encode(state).toByteArray(Charsets.UTF_8)
+    fun save(state: GameState) = write(file, SaveCodec.encode(state))
+
+    private val progressFile = AtomicFile(File(context.filesDir, "progress.save"))
+    /** Written by 0.9, which only remembered the difficulty level. */
+    private val oldLevelFile = File(context.filesDir, "unlocked")
+
+    fun loadProgress(): Progress =
+        runCatching { ProgressCodec.decode(progressFile.readFully().toString(Charsets.UTF_8)) }
+            .getOrElse {
+                val level = runCatching { oldLevelFile.readText().trim().toInt() }.getOrDefault(0)
+                Progress(unlockedLevel = level)
+            }
+
+    fun saveProgress(progress: Progress) = write(progressFile, ProgressCodec.encode(progress))
+
+    private fun write(target: AtomicFile, text: String) {
+        val bytes = text.toByteArray(Charsets.UTF_8)
         writer.launch {
             runCatching {
-                val out = file.startWrite()
+                val out = target.startWrite()
                 try {
                     out.write(bytes)
-                    file.finishWrite(out)
+                    target.finishWrite(out)
                 } catch (e: Exception) {
-                    file.failWrite(out)
+                    target.failWrite(out)
                 }
             }
         }
-    }
-
-    private val progress = File(context.filesDir, "unlocked")
-
-    /** Highest difficulty level the player may start. */
-    fun unlockedLevel(): Int = runCatching { progress.readText().trim().toInt() }.getOrDefault(0)
-
-    fun unlockLevel(level: Int) {
-        if (level > unlockedLevel()) runCatching { progress.writeText(level.toString()) }
     }
 
     private companion object {
