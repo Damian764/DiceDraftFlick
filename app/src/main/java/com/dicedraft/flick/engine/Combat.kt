@@ -1,6 +1,8 @@
 package com.dicedraft.flick.engine
 
+import com.dicedraft.flick.config.DiceConfig
 import com.dicedraft.flick.config.HeroConfig
+import com.dicedraft.flick.config.RelicConfig
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.model.*
 import kotlin.math.abs
@@ -18,6 +20,7 @@ data class Outcome(
     val interrupted: Boolean,
     val flips: Int,
     val burn: Int,
+    val gold: Int,
 )
 
 /** What the current draft would do, assuming any dodge fails. Used by the live preview. */
@@ -32,6 +35,9 @@ data class Preview(
     val damageTaken: Int,
     /** HP the enemy loses this turn, if any dodge fails. */
     val damageDealt: Int,
+    val healed: Int = 0,
+    val gold: Int = 0,
+    val burn: Int = 0,
 )
 
 /** Pure turn maths. END TURN and the live preview both use it, so they always agree. */
@@ -40,6 +46,7 @@ object Combat {
     fun combo(state: GameState, slot: SlotType): Combo? {
         val dice = state.diceIn(slot)
         if (dice.size != 2) return null
+        if (dice.any { it.type == DieType.PRISM }) return Combo.PAIR
         return when (abs(dice[0].value - dice[1].value)) {
             0 -> Combo.PAIR
             1 -> Combo.RUN
@@ -47,21 +54,32 @@ object Combat {
         }
     }
 
-    /** Total a slot produces, including relics and combo bonuses. */
+    /** Strength of an owned relic, or 0. */
+    fun relic(state: GameState, id: RelicId): Int =
+        if (id !in state.relics) 0 else RelicConfig.all.getValue(id).value(id in state.upgradedRelics)
+
+    /** Summed special strength of the dice of one type among [dice]. */
+    private fun effect(dice: List<Die>, type: DieType): Int =
+        dice.filter { it.type == type }.sumOf { DiceConfig.all.getValue(type).effect(it.upgraded) }
+
+    /** Total a slot produces, including dice effects, relics and combo bonuses. */
     fun slotPower(state: GameState, slot: SlotType): Int {
         val dice = state.diceIn(slot)
         fun power(d: Die): Int {
-            val metal = slot == SlotType.ATTACK &&
-                RelicId.HEAVY_METAL in state.relics && d.value >= Rules.HEAVY_METAL_MIN
+            val metal = if (slot == SlotType.ATTACK && d.value >= Rules.HEAVY_METAL_MIN) {
+                relic(state, RelicId.HEAVY_METAL)
+            } else 0
             val bounced = slot == SlotType.ATTACK &&
                 state.enemy.id == EnemyId.GARGOYLE && d.value < Rules.STONE_SKIN_MIN
-            if (bounced) return 0
-            return d.value + if (metal) Rules.HEAVY_METAL_BONUS else 0
+            return if (bounced) 0 else d.value + metal
         }
         val combo = combo(state, slot)
         var total = dice.sumOf(::power)
-        if (combo == Combo.PAIR && RelicId.DOUBLE_DOWN in state.relics) total *= 2
+        if (combo == Combo.PAIR && RelicId.DOUBLE_DOWN in state.relics) {
+            total = total * 2 + relic(state, RelicId.DOUBLE_DOWN)
+        }
         if (slot == SlotType.ATTACK && dice.isNotEmpty()) total += attackBonus(state)
+        if (slot == SlotType.CHARGE) total += effect(dice, DieType.SPARK)
         return total + when {
             slot == SlotType.ATTACK && combo == Combo.RUN -> Rules.ATTACK_RUN_BONUS
             slot == SlotType.CHARGE && combo == Combo.PAIR -> Rules.CHARGE_PAIR_BONUS
@@ -75,10 +93,8 @@ object Combat {
         var bonus = 0
         val rage = HeroConfig.all.getValue(state.hero).ragePerHp
         if (rage > 0) bonus += (state.playerMaxHp - state.playerHp) / rage
-        if (RelicId.OPENING_MOVE in state.relics && state.turn == 1) bonus += Rules.OPENING_BONUS
-        if (RelicId.BLOOD_PACT in state.relics && state.playerHp * 2 < state.playerMaxHp) {
-            bonus += Rules.BLOOD_PACT_BONUS
-        }
+        if (state.turn == 1) bonus += relic(state, RelicId.OPENING_MOVE)
+        if (state.playerHp * 2 < state.playerMaxHp) bonus += relic(state, RelicId.BLOOD_PACT)
         return bonus
     }
 
@@ -105,7 +121,8 @@ object Combat {
         val margin = slotPower(state, SlotType.EVADE) - state.enemy.intent.speed
         val pair = if (combo(state, SlotType.EVADE) == Combo.PAIR) Rules.EVADE_PAIR_BONUS else 0
         val hero = HeroConfig.all.getValue(state.hero).dodgeBonus
-        return (margin * Rules.EVADE_PERCENT_PER_PIP + pair + hero).coerceIn(0, Rules.EVADE_MAX_PERCENT)
+        val gale = effect(state.diceIn(SlotType.EVADE), DieType.GALE)
+        return (margin * Rules.EVADE_PERCENT_PER_PIP + pair + hero + gale).coerceIn(0, Rules.EVADE_MAX_PERCENT)
     }
 
     /** Parry compares the printed values of the Guard dice with the incoming hit. */
@@ -125,6 +142,7 @@ object Combat {
         var interrupted = false
         var flips = state.flips
         var burn = state.enemy.burn
+        var gold = 0
         fun has(relic: RelicId) = relic in state.relics
         val steps = mutableListOf<ResolveStep>()
 
@@ -191,23 +209,27 @@ object Combat {
             }
         }
 
-        if (combo(state, SlotType.ATTACK) == Combo.RUN && has(RelicId.LEECH)) heal(Rules.LEECH_HEAL)
-        if (combo(state, SlotType.ATTACK) == Combo.PAIR && has(RelicId.EMBERS)) {
-            burn += Rules.EMBERS_BURN
+        if (combo(state, SlotType.ATTACK) == Combo.RUN) heal(relic(state, RelicId.LEECH))
+        heal(effect(state.diceIn(SlotType.ATTACK), DieType.VAMPIRE))
+        val kindled = effect(state.diceIn(SlotType.ATTACK), DieType.EMBER) +
+            if (combo(state, SlotType.ATTACK) == Combo.PAIR) relic(state, RelicId.EMBERS) else 0
+        if (kindled > 0) {
+            burn += kindled
             step(StepKind.ATTACK, "BURN $burn", onEnemy = true)
         }
 
         val guard = slotPower(state, SlotType.GUARD)
+        val stone = effect(state.diceIn(SlotType.GUARD), DieType.STONE)
         if (guard > 0) {
-            shield += guard
-            step(StepKind.GUARD, "+$guard SHIELD", onEnemy = false)
-            if (has(RelicId.SHIELD_BASH)) zap(guard / 2, "BASH")
+            shield += guard + stone
+            step(StepKind.GUARD, "+${guard + stone} SHIELD", onEnemy = false)
+            zap(guard * relic(state, RelicId.SHIELD_BASH) / 100, "BASH")
         }
         var guardCharge = 0
         when (combo(state, SlotType.GUARD)) {
             Combo.PAIR -> {
                 heal(Rules.GUARD_PAIR_HEAL)
-                if (has(RelicId.IRON_WILL)) guardCharge = Rules.IRON_WILL_CHARGE
+                guardCharge = relic(state, RelicId.IRON_WILL)
             }
             Combo.RUN -> if (flips < Rules.FLIPS_MAX) {
                 flips++
@@ -217,15 +239,17 @@ object Combat {
         }
 
         val placed = state.dice.filter { it.slot != null }
-        if (has(RelicId.SNAKE_EYES)) {
-            zap(placed.count { it.value == 1 } * Rules.SNAKE_EYES_DAMAGE, "SNAKE EYES")
+        zap(placed.count { it.face == 1 } * relic(state, RelicId.SNAKE_EYES), "SNAKE EYES")
+        val lucky = placed.count { it.value >= 6 } * relic(state, RelicId.LUCKY_SIX)
+        val earned = effect(placed, DieType.GILDED)
+        if (earned > 0) {
+            gold += earned
+            step(StepKind.HEAL, "+$earned GOLD", onEnemy = false)
         }
-        val lucky = if (has(RelicId.LUCKY_SIX)) placed.count { it.value == 6 } else 0
         addCharge(slotPower(state, SlotType.CHARGE) + guardCharge + lucky)
 
         if (state.enemyStunned) {
-            val strike = Rules.HEAVY_STRIKE_DAMAGE +
-                if (has(RelicId.CAPACITOR)) Rules.CAPACITOR_BONUS else 0
+            val strike = Rules.HEAVY_STRIKE_DAMAGE + relic(state, RelicId.CAPACITOR)
             hitEnemy(strike)
             step(StepKind.HEAVY_STRIKE, "HEAVY STRIKE -$strike", onEnemy = true)
         }
@@ -247,17 +271,17 @@ object Combat {
                 intent.damage == 0 ->
                     if (!interrupted) step(StepKind.WIND_UP, "${intent.name}...", onEnemy = true)
                 isParry(state) -> {
-                    val reflect =
-                        if (RelicId.SPIKED_SHIELD in state.relics) incoming else incoming / 2
+                    val percent = if (has(RelicId.SPIKED_SHIELD)) relic(state, RelicId.SPIKED_SHIELD) else 50
+                    val reflect = incoming * percent / 100
                     // Reflected damage goes through shield.
                     enemyHp = max(0, enemyHp - reflect)
                     step(StepKind.PARRY, "PARRY! -$reflect", onEnemy = true)
-                    if (has(RelicId.RIPOSTE)) addCharge(Rules.RIPOSTE_CHARGE)
+                    addCharge(relic(state, RelicId.RIPOSTE))
                 }
                 dodged -> {
                     step(StepKind.DODGE, "DODGED", onEnemy = false)
                     zap(HeroConfig.all.getValue(state.hero).dodgeDamage, "COUNTER")
-                    if (has(RelicId.ACROBAT)) zap(Rules.ACROBAT_DAMAGE, "ACROBAT")
+                    zap(relic(state, RelicId.ACROBAT), "ACROBAT")
                 }
                 else -> {
                     if (state.diceIn(SlotType.EVADE).isNotEmpty()) {
@@ -274,8 +298,8 @@ object Combat {
 
         if (hp > 0) zap(burn, "BURN")
 
-        shield = if (RelicId.MOMENTUM in state.relics) min(shield, Rules.MOMENTUM_CAP) else 0
-        return Outcome(steps, hp, shield, enemyHp, enemyShield, charge, ready, interrupted, flips, burn)
+        shield = min(shield, relic(state, RelicId.MOMENTUM))
+        return Outcome(steps, hp, shield, enemyHp, enemyShield, charge, ready, interrupted, flips, burn, gold)
     }
 
     fun preview(state: GameState): Preview {
@@ -289,6 +313,11 @@ object Combat {
             parry = isParry(state),
             damageTaken = state.playerHp - outcome.playerHp,
             damageDealt = max(0, state.enemy.hp - outcome.enemyHp),
+            healed = outcome.steps.zipWithNext().sumOf { (a, b) ->
+                if (b.kind == StepKind.HEAL) max(0, b.playerHp - a.playerHp) else 0
+            } + (outcome.steps.firstOrNull()?.takeIf { it.kind == StepKind.HEAL }?.let { it.playerHp - state.playerHp } ?: 0),
+            gold = outcome.gold,
+            burn = outcome.burn,
         )
     }
 }

@@ -25,7 +25,7 @@ object GameEngine {
             charge = 0, heavyStrikeReady = false, enemyStunned = false, enemy = placeholder,
             dice = dice, relics = emptySet(), turnRerolls = 0, combatRerolls = 0, lockedSlot = null,
         )
-        return startFight(blank, 0)
+        return startFight(blank, ZoneConfig.all[0].enemies.first(), NodeKind.FIGHT)
     }
 
     fun reduce(state: GameState, action: Action): Transition = when (action) {
@@ -37,6 +37,9 @@ object GameEngine {
         Action.EndTurn -> endTurn(state)
         is Action.PickReward -> Transition(pickReward(state, action.index))
         is Action.PickPath -> Transition(pickPath(state, action.index))
+        is Action.BuyRelic -> Transition(buy(state, action.slot))
+        Action.RerollShop -> Transition(rerollShop(state))
+        Action.LeaveShop -> Transition(if (state.phase == Phase.SHOP) state.copy(phase = Phase.PATH, shop = emptyList()) else state)
     }
 
     fun canAssign(state: GameState, dieId: Int, slot: SlotType): Boolean {
@@ -69,19 +72,20 @@ object GameEngine {
         else -> state
     }
 
-    private fun startFight(
-        state: GameState, index: Int,
-        id: EnemyId = EnemyConfig.run[index].enemy, elite: Boolean = false,
-    ): GameState {
-        val fight = EnemyConfig.run[index]
+    /** 1-based number of the fight being played is [GameState.fightIndex] + 1. */
+    private fun startFight(state: GameState, id: EnemyId, kind: NodeKind): GameState {
+        val zone = ZoneConfig.all[state.zone]
         val def = EnemyConfig.all.getValue(id)
-        var hp = fight.hp * def.hpPercent / 100
+        val elite = kind == NodeKind.ELITE
+        val base = if (kind == NodeKind.BOSS) zone.bossHp else zone.hp + state.row * zone.hpPerStep
+        var hp = base * def.hpPercent / 100
         if (state.level >= 1) hp = hp * Rules.LEVEL_HP_PERCENT / 100
         if (elite) hp = hp * Rules.ELITE_HP_PERCENT / 100
+        val index = if (state.enemy.name.isEmpty()) 0 else state.fightIndex + 1
         val fresh = state.copy(
             fightIndex = index, turn = 1, playerShield = 0, charge = 0, elite = elite,
-            heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(),
-            combatRerolls = if (RelicId.QUICK_HAND in state.relics) Rules.QUICK_HAND_REROLLS else 0,
+            heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(), shop = emptyList(),
+            combatRerolls = Combat.relic(state, RelicId.QUICK_HAND),
             enemy = EnemyState(id, def.name, hp, hp, 0, def.pattern.first()),
             flips = Rules.FLIPS_PER_FIGHT + state.flipBonus + HeroConfig.all.getValue(state.hero).bonusFlips -
                 if (state.level >= 3) 1 else 0,
@@ -91,7 +95,7 @@ object GameEngine {
 
     /** The enemy locks in its action and last turn's dice are cleared. */
     private fun telegraph(state: GameState): GameState {
-        val rng = Rng(Seeds.mix(state.seed, state.row, state.col, state.turn))
+        val rng = Rng(Seeds.mix(state.seed, place(state, state.row), state.col, state.turn))
         val def = EnemyConfig.all.getValue(state.enemy.id)
         val stunned = state.heavyStrikeReady
         val intent = if (stunned) {
@@ -112,11 +116,15 @@ object GameEngine {
         )
     }
 
+    /** Keeps each zone's random numbers apart. */
+    private fun place(state: GameState, row: Int) = state.zone * 100 + row
+
     private fun scaled(intent: Intent, state: GameState): Intent {
-        val bonus = EnemyConfig.run[state.fightIndex].damageBonus +
-            (if (state.elite) Rules.ELITE_DAMAGE_BONUS else 0) +
+        if (intent.damage == 0) return intent
+        var damage = intent.damage + ZoneConfig.all[state.zone].damageBonus + state.row / 4 +
             (if (state.level >= 2) Rules.LEVEL_DAMAGE_BONUS else 0)
-        return if (intent.damage == 0) intent else intent.copy(damage = intent.damage + bonus)
+        if (state.elite) damage = damage * Rules.ELITE_DAMAGE_PERCENT / 100
+        return intent.copy(damage = damage)
     }
 
     /** The move that follows the current one if it is not interrupted. */
@@ -132,7 +140,7 @@ object GameEngine {
         if (state.phase != Phase.DRAFTING || state.flips <= 0) return state
         val die = state.dice.find { it.id == dieId && it.slot == null && !it.stolen } ?: return state
         val turned = die.copy(face = 7 - die.face, hexed = false)
-        val zap = if (RelicId.TRICKSTER in state.relics) Rules.TRICKSTER_DAMAGE else 0
+        val zap = Combat.relic(state, RelicId.TRICKSTER)
         return state.copy(
             flips = state.flips - 1,
             // Never lethal: a fight ends only when the turn resolves.
@@ -143,41 +151,52 @@ object GameEngine {
 
     private fun roll(state: GameState): GameState {
         val rng = Rng(state.rngState)
-        var dice = state.dice.map { it.copy(face = rng.pick(DiceConfig.faces.getValue(it.type)), bonus = 0) }
-        if (state.enemy.intent.hex == Hex.FLIP_DIE) {
+        var dice = state.dice.map { rolled(it, rng) }
+        val hex = state.enemy.intent.hex
+        if (hex == Hex.FLIP_DIE) {
             val target = rng.nextInt(dice.size)
             dice = dice.mapIndexed { i, d -> if (i == target) d.copy(face = 7 - d.face, hexed = true) else d }
         }
-        dice = loadedEdge(state.relics, dice)
-        if (state.enemy.intent.hex == Hex.STEAL_DIE) {
+        dice = loadedEdge(state, dice)
+        if (hex == Hex.STEAL_DIE) {
             val best = dice.maxBy { it.value }.id
             dice = dice.map { if (it.id == best) it.copy(stolen = true) else it }
         }
+        if (hex == Hex.CHILL) {
+            val best = dice.maxBy { it.value }.id
+            dice = dice.map {
+                if (it.id == best) it.copy(face = maxOf(1, it.face - Rules.CHILL_AMOUNT), hexed = true) else it
+            }
+        }
         return state.copy(rngState = rng.state, phase = Phase.ROLLING, dice = dice)
     }
+
+    private fun rolled(die: Die, rng: Rng) = die.copy(
+        face = rng.pick(DiceConfig.faces.getValue(die.type)),
+        bonus = if (die.upgraded) 1 else 0, hexed = false,
+    )
 
     /** Rerolls every die still in the tray. Slotted dice are kept. */
     private fun reroll(state: GameState): GameState {
         if (state.phase != Phase.DRAFTING || state.rerollsLeft <= 0) return state
         if (state.dice.none { it.slot == null && !it.stolen }) return state
         val rng = Rng(state.rngState)
-        val dice = state.dice.map {
-            if (it.slot != null || it.stolen) it
-            else it.copy(face = rng.pick(DiceConfig.faces.getValue(it.type)), bonus = 0, hexed = false)
-        }
+        val dice = state.dice.map { if (it.slot != null || it.stolen) it else rolled(it, rng) }
         val useTurn = state.turnRerolls > 0
         return state.copy(
             rngState = rng.state,
-            dice = loadedEdge(state.relics, dice),
+            dice = loadedEdge(state, dice),
             turnRerolls = if (useTurn) state.turnRerolls - 1 else 0,
             combatRerolls = if (useTurn) state.combatRerolls else state.combatRerolls - 1,
         )
     }
 
-    private fun loadedEdge(relics: Set<RelicId>, dice: List<Die>): List<Die> {
-        if (RelicId.LOADED_EDGE !in relics || dice.any { it.bonus > 0 }) return dice
+    private fun loadedEdge(state: GameState, dice: List<Die>): List<Die> {
+        val extra = Combat.relic(state, RelicId.LOADED_EDGE)
+        fun base(d: Die) = if (d.upgraded) 1 else 0
+        if (extra == 0 || dice.any { it.bonus > base(it) }) return dice
         val lowest = dice.filter { it.slot == null && !it.stolen }.minByOrNull { it.face } ?: return dice
-        return dice.map { if (it.id == lowest.id) it.copy(bonus = 1) else it }
+        return dice.map { if (it.id == lowest.id) it.copy(bonus = base(it) + extra) else it }
     }
 
     private fun endTurn(state: GameState): Transition {
@@ -195,6 +214,7 @@ object GameEngine {
             charge = o.charge,
             heavyStrikeReady = o.heavyStrikeReady,
             flips = o.flips,
+            gold = state.gold + o.gold,
             enemy = state.enemy.copy(
                 burn = o.burn,
                 hp = o.enemyHp,
@@ -213,40 +233,80 @@ object GameEngine {
     }
 
     private fun winFight(state: GameState): GameState {
-        val fight = EnemyConfig.run[state.fightIndex]
+        val zone = ZoneConfig.all[state.zone]
+        val boss = state.enemy.id == zone.boss
         val eliteHp = if (state.elite) Rules.ELITE_MAX_HP_REWARD else 0
+        val prize = when {
+            boss -> zone.bossGold
+            state.elite -> zone.gold * Rules.ELITE_GOLD_PERCENT / 100
+            else -> zone.gold
+        }
         val paid = state.copy(
-            gold = state.gold + fight.gold * (if (state.elite) 2 else 1) +
-                if (RelicId.GOLD_TOOTH in state.relics) Rules.GOLD_TOOTH_GOLD else 0,
+            gold = state.gold + prize + Combat.relic(state, RelicId.GOLD_TOOTH),
             playerMaxHp = state.playerMaxHp + eliteHp,
             playerHp = state.playerHp + eliteHp,
         )
-        if (state.fightIndex == EnemyConfig.run.lastIndex) {
+        if (boss && state.zone == ZoneConfig.all.lastIndex) {
             return paid.copy(afterResolve = Phase.GAME_OVER, victory = true)
         }
         var dice = paid.dice
-        if (fight.grantsExtraDie && dice.size < Rules.MAX_DICE) {
+        if (state.fightIndex + 1 >= Rules.EXTRA_DIE_AFTER && dice.size < Rules.MAX_DICE) {
             dice = dice + Die(dice.maxOf { it.id } + 1, DieType.STANDARD)
         }
-        val pool = buildList<Reward> {
-            if (dice.any { it.type == DieType.STANDARD }) {
-                add(Reward.NewDie(DieType.HEAVY))
-                add(Reward.NewDie(DieType.SWINGY))
-                add(Reward.NewDie(DieType.FROST))
-            }
-            relicPool(paid).forEach { add(Reward.NewRelic(it)) }
-        }
-        val rng = Rng(Seeds.mix(paid.seed, paid.row, paid.col, -1))
-        return paid.copy(
-            dice = dice,
-            rewards = rng.shuffled(pool).take(3),
+        val rng = Rng(Seeds.mix(paid.seed, place(paid, paid.row), paid.col, -1))
+        val ready = paid.copy(dice = dice)
+        return ready.copy(
+            rewards = rewards(ready, rng, rich = boss || state.elite),
             rngState = rng.state,
             afterResolve = Phase.REWARD,
         )
     }
 
+    /** One new die, one relic and a third pick of anything. [rich] fights offer a rare relic. */
+    private fun rewards(state: GameState, rng: Rng, rich: Boolean): List<Reward> {
+        val dieTypes = if (state.dice.any { it.type == DieType.STANDARD }) {
+            rng.shuffled(DieType.entries - DieType.STANDARD)
+        } else {
+            emptyList()
+        }
+        val pool = relicPool(state)
+        val better = pool.filter { RelicConfig.all.getValue(it).tier != Tier.COMMON }
+        val relics = draw(rng, if (rich && better.isNotEmpty()) better else pool, 1)
+        val extras = buildList<Reward> {
+            dieTypes.getOrNull(1)?.let { add(Reward.NewDie(it)) }
+            draw(rng, pool - relics.toSet(), 1).forEach { add(Reward.NewRelic(it)) }
+            upgradeableDice(state).let { if (it.isNotEmpty()) add(upgrade(rng.pick(it))) }
+            upgradeableRelics(state).let { if (it.isNotEmpty()) add(Reward.UpgradeRelic(rng.pick(it))) }
+        }
+        val picks = listOfNotNull(dieTypes.firstOrNull()?.let { Reward.NewDie(it) }) +
+            relics.map { Reward.NewRelic(it) }
+        return (picks + rng.shuffled(extras)).take(3)
+    }
+
+    private fun upgrade(die: Die) = Reward.UpgradeDie(die.id, die.type)
+    private fun upgradeableDice(state: GameState) = state.dice.filter { !it.upgraded }
+    private fun upgradeableRelics(state: GameState) =
+        RelicId.entries.filter { it in state.relics && it !in state.upgradedRelics }
+
+    /** Picks up to [count] different relics, rarer tiers less often. */
+    private fun draw(rng: Rng, from: List<RelicId>, count: Int): List<RelicId> {
+        val left = from.toMutableList()
+        val picked = mutableListOf<RelicId>()
+        fun weight(id: RelicId) = RelicConfig.weight.getValue(RelicConfig.all.getValue(id).tier)
+        while (picked.size < count && left.isNotEmpty()) {
+            var roll = rng.nextInt(left.sumOf(::weight))
+            val next = left.first { roll -= weight(it); roll < 0 }
+            picked += next
+            left -= next
+        }
+        return picked
+    }
+
+    private fun relicPool(state: GameState): List<RelicId> =
+        RelicId.entries.filter { it !in state.relics && it !in state.lockedRelics }
+
     private fun gain(state: GameState, relic: RelicId): GameState {
-        val hp = if (relic == RelicId.VITALITY) Rules.VITALITY_HP else 0
+        val hp = if (relic == RelicId.VITALITY) RelicConfig.all.getValue(relic).value else 0
         return state.copy(
             relics = state.relics + relic,
             playerMaxHp = state.playerMaxHp + hp,
@@ -254,57 +314,113 @@ object GameEngine {
         )
     }
 
-    private fun pickReward(state: GameState, index: Int): GameState {
-        if (state.phase != Phase.REWARD) return state
-        val reward = state.rewards.getOrNull(index) ?: return state
-        val chosen = when (reward) {
-            is Reward.NewRelic -> gain(state, reward.id)
-            is Reward.NewDie -> {
-                val target = state.dice.first { it.type == DieType.STANDARD }.id
-                state.copy(dice = state.dice.map { if (it.id == target) it.copy(type = reward.type) else it })
-            }
-        }
-        val healed = chosen.copy(
-            playerHp = min(chosen.playerMaxHp, chosen.playerHp + if (state.level >= 3) 0 else Rules.HEAL_BETWEEN_FIGHTS),
+    private fun upgradeRelic(state: GameState, id: RelicId): GameState {
+        val def = RelicConfig.all.getValue(id)
+        val hp = if (id == RelicId.VITALITY) def.upgraded - def.value else 0
+        return state.copy(
+            upgradedRelics = state.upgradedRelics + id,
+            playerMaxHp = state.playerMaxHp + hp,
+            playerHp = state.playerHp + hp,
         )
-        return healed.copy(phase = Phase.PATH, rewards = emptyList())
+    }
+
+    private fun apply(state: GameState, reward: Reward): GameState = when (reward) {
+        is Reward.NewRelic -> gain(state, reward.id)
+        is Reward.UpgradeRelic -> upgradeRelic(state, reward.id)
+        is Reward.UpgradeDie -> state.copy(
+            dice = state.dice.map { if (it.id == reward.dieId) it.copy(upgraded = true, bonus = 1) else it },
+        )
+        is Reward.NewDie -> {
+            // Replace a plain die, keeping an upgraded one if there is a choice.
+            val target = state.dice.filter { it.type == DieType.STANDARD }.minByOrNull { it.upgraded }!!.id
+            state.copy(dice = state.dice.map { if (it.id == target) it.copy(type = reward.type) else it })
+        }
+    }
+
+    /** Takes a reward after a fight, or an upgrade at the forge. */
+    private fun pickReward(state: GameState, index: Int): GameState {
+        if (state.phase != Phase.REWARD && state.phase != Phase.FORGE) return state
+        val reward = state.rewards.getOrNull(index) ?: return state
+        val chosen = apply(state, reward).copy(rewards = emptyList())
+        if (state.phase == Phase.FORGE) return chosen.copy(phase = Phase.PATH)
+        val heal = if (state.level >= 3) 0 else Rules.HEAL_BETWEEN_FIGHTS
+        val healed = chosen.copy(playerHp = min(chosen.playerMaxHp, chosen.playerHp + heal))
+        // Beating a boss leads straight into the next zone.
+        if (state.enemy.id != ZoneConfig.all[state.zone].boss) return healed.copy(phase = Phase.PATH)
+        val missing = healed.playerMaxHp - healed.playerHp
+        val next = healed.copy(
+            zone = state.zone + 1, row = 0, col = 0,
+            playerHp = healed.playerHp + missing * Rules.ZONE_HEAL_PERCENT / 100,
+        )
+        return startFight(next, ZoneConfig.all[next.zone].enemies.first(), NodeKind.FIGHT)
     }
 
     /** The map nodes that can be entered next. */
     fun choices(state: GameState): List<MapNode> {
-        val map = MapGen.map(state.seed)
+        val map = MapGen.map(state.seed, state.zone)
         val next = map.getOrNull(state.row + 1) ?: return emptyList()
         return map[state.row][state.col].next.map { next[it] }
     }
 
-    private fun relicPool(state: GameState): List<RelicId> =
-        RelicId.entries.filter { it !in state.relics && it !in state.lockedRelics }
+    fun price(id: RelicId): Int = RelicConfig.price.getValue(RelicConfig.all.getValue(id).tier)
 
-    fun canAfford(state: GameState): Boolean =
-        state.gold >= Rules.RELIC_PRICE && relicPool(state).isNotEmpty()
+    fun rerollCost(state: GameState): Int = min(
+        Rules.SHOP_REROLL_BASE + state.shopRerolls * Rules.SHOP_REROLL_STEP, Rules.SHOP_REROLL_MAX,
+    )
 
-    /** A shop you cannot use is closed, unless there is no other way forward. */
-    fun canTake(state: GameState, node: MapNode): Boolean =
-        node.kind != NodeKind.SHOP || canAfford(state) || choices(state).all { it.kind == NodeKind.SHOP }
+    fun canRerollShop(state: GameState): Boolean =
+        state.phase == Phase.SHOP && state.gold >= rerollCost(state) && state.shop.any { it != null }
+
+    private fun buy(state: GameState, slot: Int): GameState {
+        if (state.phase != Phase.SHOP) return state
+        val relic = state.shop.getOrNull(slot) ?: return state
+        if (state.gold < price(relic)) return state
+        val shop = state.shop.mapIndexed { i, r -> if (i == slot) null else r }
+        return gain(state.copy(gold = state.gold - price(relic), shop = shop), relic)
+    }
+
+    /** New stock for the slots not yet bought from. */
+    private fun rerollShop(state: GameState): GameState {
+        if (!canRerollShop(state)) return state
+        val rng = Rng(state.rngState)
+        val pool = relicPool(state)
+        val shown = state.shop.filterNotNull().toSet()
+        val wanted = state.shop.count { it != null }
+        // Fresh relics first; repeat old ones only if the pool runs dry.
+        val fresh = draw(rng, pool - shown, wanted)
+        val stock = (fresh + draw(rng, shown.toList(), wanted - fresh.size)).iterator()
+        return state.copy(
+            gold = state.gold - rerollCost(state),
+            shopRerolls = state.shopRerolls + 1,
+            shop = state.shop.map { if (it == null || !stock.hasNext()) null else stock.next() },
+            rngState = rng.state,
+        )
+    }
 
     private fun pickPath(state: GameState, index: Int): GameState {
         if (state.phase != Phase.PATH) return state
         val node = choices(state).getOrNull(index) ?: return state
-        if (!canTake(state, node)) return state
         val moved = state.copy(row = node.row, col = node.col)
         return when (node.kind) {
-            NodeKind.FIGHT, NodeKind.ELITE, NodeKind.BOSS ->
-                startFight(moved, MapConfig.fightNumber(node.row), node.enemy, node.kind == NodeKind.ELITE)
+            NodeKind.FIGHT, NodeKind.ELITE, NodeKind.BOSS -> startFight(moved, node.enemy, node.kind)
             NodeKind.REST -> moved.copy(playerHp = min(state.playerMaxHp, state.playerHp + Rules.REST_HEAL))
             NodeKind.TRAIN -> moved.copy(flipBonus = state.flipBonus + 1)
             NodeKind.TREASURE -> moved.copy(
                 gold = state.gold + Rules.TREASURE_GOLD,
                 playerHp = min(state.playerMaxHp, state.playerHp + Rules.TREASURE_HEAL),
             )
-            NodeKind.SHOP -> if (!canAfford(state)) moved else {
-                val rng = Rng(Seeds.mix(state.seed, node.row, node.col, -2))
-                val relic = rng.pick(relicPool(state))
-                gain(moved.copy(gold = state.gold - Rules.RELIC_PRICE), relic)
+            NodeKind.SHOP -> {
+                val rng = Rng(Seeds.mix(state.seed, place(state, node.row), node.col, -2))
+                val stock = draw(rng, relicPool(state), Rules.SHOP_SLOTS)
+                moved.copy(
+                    phase = Phase.SHOP, shopRerolls = 0, rngState = rng.state,
+                    shop = List(Rules.SHOP_SLOTS) { stock.getOrNull(it) },
+                )
+            }
+            NodeKind.FORGE -> {
+                val options = upgradeableDice(state).map(::upgrade) +
+                    upgradeableRelics(state).map { Reward.UpgradeRelic(it) }
+                if (options.isEmpty()) moved else moved.copy(phase = Phase.FORGE, rewards = options)
             }
         }
     }

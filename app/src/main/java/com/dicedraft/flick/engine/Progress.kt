@@ -42,6 +42,8 @@ data class Progress(
     val dodges: Int = 0,
     val heavyStrikes: Int = 0,
     val bestFight: Int = 0,
+    /** 1-based. */
+    val bestZone: Int = 0,
     /** Newest first. */
     val history: List<RunRecord> = emptyList(),
     val settings: Settings = Settings(),
@@ -62,10 +64,10 @@ enum class Unlock(
     val hero: HeroId? = null,
     val relic: RelicId? = null,
 ) {
-    ROGUE("Beat a mini-boss", 1, { it.kills[EnemyId.THORNBACK] ?: 0 }, hero = HeroId.ROGUE),
+    ROGUE("Beat the first zone boss", 1, { it.kills[EnemyId.THORNBACK] ?: 0 }, hero = HeroId.ROGUE),
     BERSERKER("Defeat 15 enemies", 15, { it.totalKills }, hero = HeroId.BERSERKER),
     EMBERS("Defeat 5 enemies", 5, { it.totalKills }, relic = RelicId.EMBERS),
-    TRICKSTER("Reach fight 4", 4, { it.bestFight }, relic = RelicId.TRICKSTER),
+    TRICKSTER("Reach zone 2", 2, { it.bestZone }, relic = RelicId.TRICKSTER),
     RIPOSTE("Parry 5 times", 5, { it.parries }, relic = RelicId.RIPOSTE),
     ACROBAT("Dodge 10 times", 10, { it.dodges }, relic = RelicId.ACROBAT),
     CAPACITOR("Land 3 Heavy Strikes", 3, { it.heavyStrikes }, relic = RelicId.CAPACITOR),
@@ -86,6 +88,7 @@ object Tracker {
             seenEnemies = progress.seenEnemies + after.enemy.id,
             seenRelics = progress.seenRelics + after.relics + offered,
             bestFight = maxOf(progress.bestFight, after.fightIndex + 1),
+            bestZone = maxOf(progress.bestZone, after.zone + 1),
             parries = progress.parries + steps.count { it.kind == StepKind.PARRY },
             dodges = progress.dodges + steps.count { it.kind == StepKind.DODGE },
             heavyStrikes = progress.heavyStrikes + steps.count { it.kind == StepKind.HEAVY_STRIKE },
@@ -111,7 +114,7 @@ object Tracker {
     /** A run replaced by a new one counts if anything had happened in it. */
     fun abandon(progress: Progress, game: GameState, now: Long): Progress {
         val over = game.phase == Phase.GAME_OVER || game.afterResolve == Phase.GAME_OVER
-        val untouched = game.row == 0 && game.turn == 1
+        val untouched = game.zone == 0 && game.row == 0 && game.turn == 1
         return if (over || untouched) progress else record(progress, game, RunOutcome.ABANDONED, now)
     }
 
@@ -136,7 +139,7 @@ object ProgressCodec {
             put("level", unlockedLevel); put("runs", runs); put("wins", wins)
             put("kills", kills.entries.joinToString(",") { "${it.key}:${it.value}" })
             put("seenEnemies", seenEnemies.joinToString(",")); put("seenRelics", seenRelics.joinToString(","))
-            put("parries", parries); put("dodges", dodges); put("heavy", heavyStrikes); put("best", bestFight)
+            put("parries", parries); put("dodges", dodges); put("heavy", heavyStrikes); put("best", bestFight); put("bestZone", bestZone)
             history.forEachIndexed { i, r ->
                 put(
                     "run$i",
@@ -177,7 +180,7 @@ object ProgressCodec {
             seenEnemies = list("seenEnemies").mapNotNull { named<EnemyId>(it) }.toSet(),
             seenRelics = list("seenRelics").mapNotNull { named<RelicId>(it) }.toSet(),
             parries = int("parries"), dodges = int("dodges"), heavyStrikes = int("heavy"),
-            bestFight = int("best"), history = history,
+            bestFight = int("best"), bestZone = int("bestZone"), history = history,
             settings = Settings(
                 sound = bool("sound", defaults.sound), haptics = bool("haptics", defaults.haptics),
                 shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast),

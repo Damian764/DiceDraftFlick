@@ -7,7 +7,7 @@ import java.util.Properties
 
 /** GameState <-> text. No Android types, so it is unit-testable on the JVM. */
 object SaveCodec {
-    private const val VERSION = "6"
+    private const val VERSION = "7"
 
     fun encode(s: GameState): String {
         val p = Properties()
@@ -25,9 +25,10 @@ object SaveCodec {
         put("unblockable", s.enemy.intent.unblockable); put("undodgeable", s.enemy.intent.undodgeable)
         put("interrupt", s.enemy.intent.interrupt); put("pattern", s.enemy.patternStep); put("flips", s.flips)
         put("heal", s.enemy.intent.heal); put("elite", s.elite); put("flipBonus", s.flipBonus)
-        put("hero", s.hero); put("level", s.level); put("burn", s.enemy.burn); put("seed", s.seed); put("row", s.row); put("col", s.col)
+        put("zone", s.zone); put("upgradedRelics", s.upgradedRelics.joinToString(",")); put("shopRerolls", s.shopRerolls)
+        put("shop", s.shop.joinToString(",") { it?.name ?: "-" }); put("hero", s.hero); put("level", s.level); put("burn", s.enemy.burn); put("seed", s.seed); put("row", s.row); put("col", s.col)
         put("dice", s.dice.joinToString(";") {
-            "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen}"
+            "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen},${it.upgraded}"
         })
         put("relics", s.relics.joinToString(",")); put("lockedRelics", s.lockedRelics.joinToString(","))
         put("turnRerolls", s.turnRerolls); put("combatRerolls", s.combatRerolls)
@@ -36,6 +37,8 @@ object SaveCodec {
             when (it) {
                 is Reward.NewDie -> "D:${it.type}"
                 is Reward.NewRelic -> "R:${it.id}"
+                is Reward.UpgradeDie -> "U:${it.dieId}:${it.type}"
+                is Reward.UpgradeRelic -> "V:${it.id}"
             }
         })
         put("after", s.afterResolve); put("victory", s.victory)
@@ -74,14 +77,16 @@ object SaveCodec {
                 val f = row.split(',')
                 Die(
                     f[0].toInt(), DieType.valueOf(f[1]), f[2].toInt(), f[3].toInt(),
-                    if (f[4] == "-") null else SlotType.valueOf(f[4]), f[5].toBoolean(), f[6].toBoolean(),
+                    if (f[4] == "-") null else SlotType.valueOf(f[4]), f[5].toBoolean(), f[6].toBoolean(), f[7].toBoolean(),
                 )
             },
             relics = list("relics", ',').map { RelicId.valueOf(it) }.toSet(),
             turnRerolls = int("turnRerolls"),
-            // Absent in saves from 0.9.
-            lockedRelics = p.getProperty("lockedRelics").orEmpty().split(',')
-                .filter { it.isNotEmpty() }.map { RelicId.valueOf(it) }.toSet(),
+            lockedRelics = list("lockedRelics", ',').map { RelicId.valueOf(it) }.toSet(),
+            upgradedRelics = list("upgradedRelics", ',').map { RelicId.valueOf(it) }.toSet(),
+            shop = list("shop", ',').map { if (it == "-") null else RelicId.valueOf(it) },
+            shopRerolls = int("shopRerolls"),
+            zone = int("zone"),
             combatRerolls = int("combatRerolls"),
             flips = int("flips"),
             elite = str("elite").toBoolean(),
@@ -93,9 +98,13 @@ object SaveCodec {
             col = int("col"),
             lockedSlot = p.getProperty("locked")?.let { SlotType.valueOf(it) },
             rewards = list("rewards", ',').map {
-                val name = it.substring(2)
-                if (it.startsWith("D:")) Reward.NewDie(DieType.valueOf(name))
-                else Reward.NewRelic(RelicId.valueOf(name))
+                val parts = it.split(':')
+                when (parts[0]) {
+                    "D" -> Reward.NewDie(DieType.valueOf(parts[1]))
+                    "U" -> Reward.UpgradeDie(parts[1].toInt(), DieType.valueOf(parts[2]))
+                    "V" -> Reward.UpgradeRelic(RelicId.valueOf(parts[1]))
+                    else -> Reward.NewRelic(RelicId.valueOf(parts[1]))
+                }
             },
             afterResolve = p.getProperty("after")?.let { Phase.valueOf(it) },
             victory = str("victory").toBoolean(),

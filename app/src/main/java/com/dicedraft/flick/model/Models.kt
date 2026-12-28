@@ -1,6 +1,6 @@
 package com.dicedraft.flick.model
 
-enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, PATH, GAME_OVER }
+enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, PATH, SHOP, FORGE, GAME_OVER }
 
 enum class SlotType(val title: String, val capacity: Int) {
     ATTACK("ATTACK", 2),
@@ -9,7 +9,9 @@ enum class SlotType(val title: String, val capacity: Int) {
     CHARGE("CHARGE", 2),
 }
 
-enum class DieType { STANDARD, HEAVY, SWINGY, FROST }
+enum class DieType { STANDARD, HEAVY, SWINGY, FROST, EMBER, VAMPIRE, STONE, GALE, SPARK, GILDED, PRISM }
+
+enum class Tier { COMMON, RARE, EPIC }
 
 enum class RelicId { LOADED_EDGE, MOMENTUM, DOUBLE_DOWN, QUICK_HAND, SPIKED_SHIELD, HEAVY_METAL,
     RIPOSTE, EMBERS, TRICKSTER, LEECH, SHIELD_BASH, ACROBAT, CAPACITOR, LUCKY_SIX,
@@ -18,13 +20,15 @@ enum class RelicId { LOADED_EDGE, MOMENTUM, DOUBLE_DOWN, QUICK_HAND, SPIKED_SHIE
 
 enum class HeroId { KNIGHT, ROGUE, BERSERKER }
 
-enum class EnemyId { GOBLIN, THORNBACK, JINX, WARDEN, CUTPURSE, OOZE, GARGOYLE }
+enum class EnemyId { GOBLIN, THORNBACK, JINX, WARDEN, CUTPURSE, OOZE, GARGOYLE,
+    SKELETON, WRAITH, REVENANT, IMP, HOUND, PRIEST, DRAKE,
+}
 
-enum class Hex { NONE, LOCK_SLOT, FLIP_DIE, STEAL_DIE }
+enum class Hex { NONE, LOCK_SLOT, FLIP_DIE, STEAL_DIE, CHILL }
 
 enum class Combo { PAIR, RUN }
 
-/** [face] is what was rolled, [bonus] comes from relics. */
+/** [face] is what was rolled, [bonus] comes from upgrades and relics. */
 data class Die(
     val id: Int,
     val type: DieType,
@@ -34,6 +38,7 @@ data class Die(
     val hexed: Boolean = false,
     /** Taken by a Cutpurse: unusable this turn. */
     val stolen: Boolean = false,
+    val upgraded: Boolean = false,
 ) {
     val value: Int get() = face + bonus
 }
@@ -68,7 +73,7 @@ data class EnemyState(
 )
 
 enum class NodeKind {
-    FIGHT, ELITE, BOSS, REST, TRAIN, SHOP, TREASURE;
+    FIGHT, ELITE, BOSS, REST, TRAIN, SHOP, TREASURE, FORGE;
 
     val isFight: Boolean get() = this == FIGHT || this == ELITE || this == BOSS
 }
@@ -87,6 +92,8 @@ data class MapNode(
 sealed interface Reward {
     data class NewDie(val type: DieType) : Reward
     data class NewRelic(val id: RelicId) : Reward
+    data class UpgradeDie(val dieId: Int, val type: DieType) : Reward
+    data class UpgradeRelic(val id: RelicId) : Reward
 }
 
 data class GameState(
@@ -119,9 +126,15 @@ data class GameState(
     val level: Int = 0,
     /** Relics not yet unlocked when the run began. */
     val lockedRelics: Set<RelicId> = emptySet(),
-    /** Current position on the map. */
+    val upgradedRelics: Set<RelicId> = emptySet(),
+    /** Relics on sale; a bought slot stays empty for the rest of the visit. */
+    val shop: List<RelicId?> = emptyList(),
+    val shopRerolls: Int = 0,
+    val zone: Int = 0,
+    /** Current position on the zone's map. */
     val row: Int = 0,
     val col: Int = 0,
+    /** Choices on the reward or forge screen. */
     val rewards: List<Reward> = emptyList(),
     /** Phase to enter once the resolve animation finishes. */
     val afterResolve: Phase? = null,
@@ -141,6 +154,9 @@ sealed interface Action {
     data object EndTurn : Action
     data class PickReward(val index: Int) : Action
     data class PickPath(val index: Int) : Action
+    data class BuyRelic(val slot: Int) : Action
+    data object RerollShop : Action
+    data object LeaveShop : Action
 }
 
 enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED, HEAL, INTERRUPT, WIND_UP }

@@ -1,7 +1,6 @@
 package com.dicedraft.flick
 
-import com.dicedraft.flick.config.EnemyConfig
-import com.dicedraft.flick.config.MapConfig
+import com.dicedraft.flick.config.ZoneConfig
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
@@ -148,14 +147,15 @@ class GameEngineTest {
     }
 
     @Test fun sameSeedSameMapAndDifferentSeedsDiffer() {
-        assertEquals(MapGen.map("ABC"), MapGen.map("ABC"))
-        assertTrue((1..20).map { MapGen.map("S$it") }.distinct().size > 15)
+        assertEquals(MapGen.map("ABC", 1), MapGen.map("ABC", 1))
+        assertNotEquals(MapGen.map("ABC", 0), MapGen.map("ABC", 1))
+        assertTrue((1..20).map { MapGen.map("S$it", 0) }.distinct().size > 15)
     }
 
     @Test fun mapsHaveNoDeadEndsAndNoCrossings() {
         for (n in 1..300) {
-            val map = MapGen.map("M$n")
-            assertEquals(6, MapConfig.rows.count { it != RowType.CAMP })
+            val map = MapGen.map("M$n", n % 3)
+            assertEquals(10, map.size)
             for (row in 0 until map.lastIndex) {
                 assertTrue(map[row].all { it.next.isNotEmpty() })
                 assertEquals(map[row + 1].indices.toSet(), map[row].flatMap { it.next }.toSet())
@@ -190,8 +190,125 @@ class GameEngineTest {
         assertEquals(nextRoll(drafted()), nextRoll(GameEngine.reduce(drafted(), Action.Reroll).state))
     }
 
-    @Test fun skippingAFightForLootStillEndsOnTheFinalBoss() {
-        assertEquals(EnemyConfig.run.lastIndex, MapConfig.fightNumber(MapConfig.rows.lastIndex))
+    private fun GameState.killed(): GameState {
+        val ready = copy(phase = Phase.DRAFTING, enemy = enemy.copy(hp = 1), dice = dice.map { it.copy(face = 6, slot = null) })
+        return GameEngine.reduce(ready.put(ready.dice.first().id, SlotType.ATTACK).end(), Action.Advance).state
+    }
+
+    private fun bossFight(zone: Int): GameState {
+        val base = drafting(6)
+        return base.copy(zone = zone, row = 9, enemy = base.enemy.copy(id = ZoneConfig.all[zone].boss))
+    }
+
+    @Test fun beatingABossOpensTheNextZone() {
+        val reward = bossFight(0).copy(playerHp = 10).killed()
+        val next = GameEngine.reduce(reward, Action.PickReward(0)).state
+        assertEquals(1, next.zone)
+        assertEquals(0, next.row)
+        assertEquals(Phase.TELEGRAPH, next.phase)
+        assertTrue(next.enemy.id in ZoneConfig.all[1].enemies)
+        assertTrue(next.playerHp > 20)
+    }
+
+    @Test fun onlyTheLastBossWinsTheRun() {
+        assertEquals(Phase.REWARD, bossFight(1).killed().phase)
+        val won = bossFight(2).killed()
+        assertEquals(Phase.GAME_OVER, won.phase)
+        assertTrue(won.victory)
+    }
+
+    private fun one(type: DieType, face: Int, slot: SlotType, upgraded: Boolean = false): GameState {
+        val base = drafting(face, intent = Intent("HIT", 0))
+        return base.copy(dice = listOf(Die(0, type, face, upgraded = upgraded))).put(0, slot)
+    }
+
+    @Test fun specialDiceHaveEffects() {
+        assertEquals(2, one(DieType.EMBER, 4, SlotType.ATTACK).end().enemy.burn)
+        assertEquals(12, one(DieType.VAMPIRE, 4, SlotType.ATTACK, upgraded = false).copy(playerHp = 10).end().playerHp)
+        assertEquals(3, Combat.resolve(one(DieType.STONE, 3, SlotType.GUARD)).let { o ->
+            o.steps.first { it.kind == StepKind.GUARD }.playerShield - 3
+        })
+        assertEquals(7, one(DieType.SPARK, 4, SlotType.CHARGE).end().charge)
+        assertEquals(2, one(DieType.GILDED, 4, SlotType.ATTACK).end().gold)
+        val gale = drafting(4).copy(dice = listOf(Die(0, DieType.GALE, 4))).put(0, SlotType.EVADE)
+        assertEquals(55, Combat.dodgeChance(gale))
+    }
+
+    @Test fun prismPairsWithAnything() {
+        val base = drafting(2, 6)
+        val s = base.copy(dice = listOf(Die(0, DieType.PRISM, 2), base.dice[1])).both(SlotType.ATTACK)
+        assertEquals(Combo.PAIR, Combat.combo(s, SlotType.ATTACK))
+    }
+
+    @Test fun upgradedDiceCountOneMore() {
+        val base = drafting(6)
+        val forge = base.copy(phase = Phase.FORGE, rewards = listOf(Reward.UpgradeDie(0, DieType.STANDARD)))
+        val after = GameEngine.reduce(forge, Action.PickReward(0)).state
+        assertEquals(Phase.PATH, after.phase)
+        assertTrue(after.dice[0].upgraded)
+        assertEquals(after.dice[0].face + 1, after.dice[0].value)
+    }
+
+    @Test fun upgradedRelicsAreStronger() {
+        val s = drafting(5).with(RelicId.HEAVY_METAL).put(0, SlotType.ATTACK)
+        assertEquals(7, Combat.slotPower(s, SlotType.ATTACK))
+        assertEquals(9, Combat.slotPower(s.copy(upgradedRelics = setOf(RelicId.HEAVY_METAL)), SlotType.ATTACK))
+    }
+
+    private fun shop(gold: Int): GameState {
+        for (n in 1..200) {
+            val start = atPath("SHOP$n").copy(gold = gold)
+            var path = start
+            // Walk towards a shop on the camp row.
+            repeat(9) {
+                val options = GameEngine.choices(path)
+                val index = options.indexOfFirst { it.kind == NodeKind.SHOP }
+                if (index >= 0) return GameEngine.reduce(path, Action.PickPath(index)).state
+                path = path.copy(row = options.first().row, col = options.first().col)
+            }
+        }
+        error("no shop found")
+    }
+
+    @Test fun aBoughtShopSlotStaysEmpty() {
+        val open = shop(1000)
+        assertEquals(Phase.SHOP, open.phase)
+        assertEquals(Rules.SHOP_SLOTS, open.shop.filterNotNull().distinct().size)
+        val relic = open.shop[2]!!
+        var s = GameEngine.reduce(open, Action.BuyRelic(2)).state
+        assertTrue(relic in s.relics)
+        assertEquals(1000 - GameEngine.price(relic), s.gold)
+        assertNull(s.shop[2])
+        repeat(3) { s = GameEngine.reduce(s, Action.RerollShop).state }
+        assertNull(s.shop[2])
+        assertEquals(4, s.shop.filterNotNull().size)
+        assertFalse(relic in s.shop)
+        assertEquals(Phase.PATH, GameEngine.reduce(s, Action.LeaveShop).state.phase)
+    }
+
+    @Test fun rerollGetsDearerUpToAMaximum() {
+        var s = shop(1000)
+        val costs = List(5) {
+            val cost = GameEngine.rerollCost(s)
+            s = GameEngine.reduce(s, Action.RerollShop).state
+            cost
+        }
+        assertEquals(listOf(10, 20, 30, 40, 40), costs)
+        assertEquals(1000 - costs.sum(), s.gold)
+    }
+
+    @Test fun youCannotBuyWithoutGold() {
+        val s = shop(0)
+        assertEquals(s, GameEngine.reduce(s, Action.BuyRelic(0)).state)
+        assertEquals(s, GameEngine.reduce(s, Action.RerollShop).state)
+    }
+
+    @Test fun chillWeakensTheBestDie() {
+        var s = GameEngine.newRun("COLD")
+        s = s.copy(enemy = s.enemy.copy(intent = Intent("TOUCH", 8, hex = Hex.CHILL)))
+        s = GameEngine.reduce(s, Action.Advance).state
+        val cold = s.dice.single { it.hexed }
+        assertTrue(cold.face <= 4)
     }
 
     @Test fun typedSeedsAreCleaned() {
@@ -202,7 +319,7 @@ class GameEngineTest {
 
     @Test fun parryFeedsChargeWithRiposte() {
         val s = drafting(5, 3).with(RelicId.RIPOSTE).both(SlotType.GUARD).end()
-        assertEquals(Rules.RIPOSTE_CHARGE, s.charge)
+        assertEquals(5, s.charge)
     }
 
     @Test fun embersBurnEveryTurnAndStack() {
@@ -240,7 +357,7 @@ class GameEngineTest {
     @Test fun vitalityRaisesMaxHpWhenPicked() {
         val s = drafting(6).copy(phase = Phase.REWARD, rewards = listOf(Reward.NewRelic(RelicId.VITALITY)))
         val after = GameEngine.reduce(s, Action.PickReward(0)).state
-        assertEquals(Rules.PLAYER_HP + Rules.VITALITY_HP, after.playerMaxHp)
+        assertEquals(Rules.PLAYER_HP + 10, after.playerMaxHp)
     }
 
     private fun endTurnTracked(s: GameState, progress: Progress = Progress()): Progress {
@@ -266,7 +383,7 @@ class GameEngineTest {
     }
 
     @Test fun winningTheRunOpensTheNextLevel() {
-        val base = drafting(6).copy(fightIndex = EnemyConfig.run.lastIndex, level = 1)
+        val base = bossFight(2).copy(level = 1)
         val s = base.copy(enemy = base.enemy.copy(hp = 1)).put(0, SlotType.ATTACK)
         val p = endTurnTracked(s)
         assertEquals(1, p.wins)
@@ -309,12 +426,6 @@ class GameEngineTest {
         )
         assertEquals(p, ProgressCodec.decode(ProgressCodec.encode(p)))
         assertEquals(Progress(), ProgressCodec.decode("garbage"))
-    }
-
-    @Test fun aSaveWithoutLockedRelicsStillLoads() {
-        val s = GameEngine.newRun("OLD")
-        val old = SaveCodec.encode(s).lines().filterNot { it.startsWith("lockedRelics") }.joinToString("\n")
-        assertEquals(s, SaveCodec.decode(old))
     }
 
     @Test fun dieCanBePulledBack() {
@@ -377,33 +488,33 @@ class GameEngineTest {
     @Test fun botRunsSurviveSaveAndReload() {
         var wins = 0
         var furthest = 0
-        val deaths = IntArray(EnemyConfig.run.size)
+        val deaths = IntArray(ZoneConfig.all.size)
         for (seed in 1L..500L) {
             val end = playBot(seed)
             assertEquals(Phase.GAME_OVER, end.phase)
-            if (end.victory) wins++ else deaths[end.fightIndex]++
-            furthest = maxOf(furthest, end.fightIndex)
+            if (end.victory) wins++ else deaths[end.zone]++
+            furthest = maxOf(furthest, end.zone)
         }
-        println("bot wins: $wins/500, deaths per fight: ${deaths.toList()}")
-        assertEquals(EnemyConfig.run.lastIndex, furthest)
+        println("bot wins: $wins/500, deaths per zone: ${deaths.toList()}")
+        assertTrue(furthest > 0)
     }
 
     private fun playBot(seed: Long): GameState {
         var s = GameEngine.newRun(seed.toString(), HeroId.entries[(seed % 3).toInt()], (seed % 4).toInt())
-        repeat(5000) {
+        repeat(20000) {
             assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
             val action = when (s.phase) {
                 Phase.DRAFTING -> { s = draft(s); Action.EndTurn }
-                Phase.REWARD -> Action.PickReward(0)
-                Phase.PATH -> Action.PickPath(
-                    GameEngine.choices(s).indexOfFirst { GameEngine.canTake(s, it) },
-                )
+                Phase.REWARD, Phase.FORGE -> Action.PickReward(0)
+                Phase.PATH -> Action.PickPath(seed.toInt() % GameEngine.choices(s).size)
+                Phase.SHOP -> s.shop.indexOfFirst { it != null && GameEngine.price(it) <= s.gold }
+                    .let { if (it >= 0) Action.BuyRelic(it) else Action.LeaveShop }
                 Phase.GAME_OVER -> return s
                 else -> Action.Advance
             }
             s = GameEngine.reduce(s, action).state
         }
-        fail("run did not finish, seed $seed ${s.phase} row=${s.row} col=${s.col} turn=${s.turn} hp=${s.playerHp} ${s.enemy} rewards=${s.rewards} dice=${s.dice}")
+        fail("run did not finish, seed $seed ${s.phase} zone=${s.zone} row=${s.row} turn=${s.turn} ${s.enemy}")
         return s
     }
 

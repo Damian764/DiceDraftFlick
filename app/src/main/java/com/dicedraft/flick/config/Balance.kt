@@ -7,53 +7,50 @@ import com.dicedraft.flick.model.Hex
 import com.dicedraft.flick.model.Intent
 import com.dicedraft.flick.model.RelicId
 import com.dicedraft.flick.model.RowType
+import com.dicedraft.flick.model.Tier
 
 object Rules {
     const val PLAYER_HP = 35
     const val HEAL_BETWEEN_FIGHTS = 6
+    /** Share of missing HP restored on entering a new zone. */
+    const val ZONE_HEAL_PERCENT = 60
     const val REST_HEAL = 14
-    const val RELIC_PRICE = 60
-    const val TREASURE_GOLD = 35
+    const val TREASURE_GOLD = 30
     const val TREASURE_HEAL = 6
+
+    // Shop.
+    const val SHOP_SLOTS = 5
+    const val SHOP_REROLL_BASE = 10
+    const val SHOP_REROLL_STEP = 10
+    const val SHOP_REROLL_MAX = 40
+
     // Difficulty levels stack: 1 adds HP, 2 adds damage, 3 removes healing and a Flip.
     const val MAX_LEVEL = 3
     const val LEVEL_HP_PERCENT = 115
     const val LEVEL_DAMAGE_BONUS = 2
 
-    // Relic strengths.
-    const val RIPOSTE_CHARGE = 5
-    const val EMBERS_BURN = 3
-    const val TRICKSTER_DAMAGE = 3
-    const val LEECH_HEAL = 3
-    const val ACROBAT_DAMAGE = 8
-    const val CAPACITOR_BONUS = 10
-    const val SNAKE_EYES_DAMAGE = 4
-    const val VITALITY_HP = 10
-    const val GOLD_TOOTH_GOLD = 15
-    const val OPENING_BONUS = 8
-    const val BLOOD_PACT_BONUS = 4
-    const val IRON_WILL_CHARGE = 4
-
-    const val ELITE_HP_PERCENT = 125
-    const val ELITE_DAMAGE_BONUS = 2
+    // Elites: a little tougher, clearly better rewards.
+    const val ELITE_HP_PERCENT = 118
+    const val ELITE_DAMAGE_PERCENT = 110
+    const val ELITE_GOLD_PERCENT = 160
     const val ELITE_MAX_HP_REWARD = 5
+
     /** Against a Gargoyle, Attack dice below this deal nothing. */
     const val STONE_SKIN_MIN = 4
     const val STARTING_DICE = 4
     const val MAX_DICE = 5
+    /** The fifth die arrives after this many wins. */
+    const val EXTRA_DIE_AFTER = 4
     const val REROLLS_PER_TURN = 1
-    const val QUICK_HAND_REROLLS = 1
     /** Dodge chance = (Evade dice total - attack speed) x this, in percent. */
     const val EVADE_PERCENT_PER_PIP = 10
     const val EVADE_MAX_PERCENT = 90
     const val CHARGE_MAX = 20
     const val HEAVY_STRIKE_DAMAGE = 10
-    const val MOMENTUM_CAP = 5
     const val HEAVY_METAL_MIN = 5
-    const val HEAVY_METAL_BONUS = 2
     const val THORNS_MAX_FACE = 2
     const val THORNS_DAMAGE = 2
-    const val WAVES_PER_FLOOR = 3
+    const val CHILL_AMOUNT = 2
     const val FLIPS_PER_FIGHT = 3
     const val FLIPS_MAX = 4
 
@@ -65,45 +62,85 @@ object Rules {
     const val CHARGE_RUN_BONUS = 2
 }
 
-object DiceConfig {
-    val faces: Map<DieType, List<Int>> = mapOf(
-        DieType.STANDARD to listOf(1, 2, 3, 4, 5, 6),
-        DieType.HEAVY to listOf(2, 2, 4, 4, 6, 6),
-        DieType.SWINGY to listOf(1, 1, 1, 5, 5, 6),
-        DieType.FROST to listOf(1, 2, 3, 4, 5, 6),
-    )
-    val description: Map<DieType, String> = mapOf(
-        DieType.STANDARD to "Faces 1-6.",
-        DieType.HEAVY to "Faces 2,2,4,4,6,6. Replaces a d6.",
-        DieType.SWINGY to "Faces 1,1,1,5,5,6. Replaces a d6.",
-        DieType.FROST to "Faces 1-6. In any slot, cuts the enemy hit by its value. Replaces a d6.",
-    )
+/** [effect] is the die's special strength, plain and upgraded. */
+data class DieDef(
+    val faces: List<Int>,
+    val effect: Int = 0,
+    val upgradedEffect: Int = 0,
+    val text: (Int) -> String,
+) {
+    fun effect(upgraded: Boolean) = if (upgraded) upgradedEffect else effect
 }
 
-data class RelicDef(val title: String, val description: String)
+object DiceConfig {
+    private val d6 = listOf(1, 2, 3, 4, 5, 6)
+
+    /** An upgraded die also counts +1. */
+    val all: Map<DieType, DieDef> = mapOf(
+        DieType.STANDARD to DieDef(d6) { "A plain die." },
+        DieType.HEAVY to DieDef(listOf(2, 2, 4, 4, 6, 6)) { "Only even faces." },
+        DieType.SWINGY to DieDef(listOf(1, 1, 1, 5, 5, 6)) { "Very low or very high." },
+        DieType.FROST to DieDef(d6) { "In any slot, cuts the enemy hit by its value." },
+        DieType.EMBER to DieDef(d6, 2, 3) { "In Attack, adds $it Burn." },
+        DieType.VAMPIRE to DieDef(d6, 2, 4) { "In Attack, heals $it." },
+        DieType.STONE to DieDef(listOf(3, 3, 3, 4, 4, 4), 3, 5) { "In Guard, +$it extra Shield." },
+        DieType.GALE to DieDef(d6, 15, 25) { "In Evade, +$it% dodge." },
+        DieType.SPARK to DieDef(d6, 3, 5) { "In Charge, +$it extra Charge." },
+        DieType.GILDED to DieDef(d6, 2, 4) { "In any slot, earns $it gold." },
+        DieType.PRISM to DieDef(d6) { "Makes a pair with any die beside it." },
+    )
+    val faces: Map<DieType, List<Int>> = all.mapValues { it.value.faces }
+
+    fun description(type: DieType, upgraded: Boolean): String {
+        val def = all.getValue(type)
+        return def.text(def.effect(upgraded)) + if (upgraded) " Counts +1." else ""
+    }
+}
+
+/** [value] is the relic's strength, [upgraded] the strength after an upgrade. */
+data class RelicDef(
+    val title: String,
+    val tier: Tier,
+    val value: Int,
+    val upgraded: Int,
+    val text: (Int) -> String,
+) {
+    fun value(isUpgraded: Boolean) = if (isUpgraded) upgraded else value
+    fun description(isUpgraded: Boolean) = text(value(isUpgraded))
+}
 
 object RelicConfig {
+    val price: Map<Tier, Int> = mapOf(Tier.COMMON to 35, Tier.RARE to 55, Tier.EPIC to 85)
+    /** How often each tier is offered. */
+    val weight: Map<Tier, Int> = mapOf(Tier.COMMON to 60, Tier.RARE to 30, Tier.EPIC to 10)
+
+    private fun common(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.COMMON, value, up, text)
+    private fun rare(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.RARE, value, up, text)
+    private fun epic(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.EPIC, value, up, text)
+
     val all: Map<RelicId, RelicDef> = mapOf(
-        RelicId.LOADED_EDGE to RelicDef("Loaded Edge", "Your lowest die gets +1 each roll."),
-        RelicId.MOMENTUM to RelicDef("Momentum", "Unused Shield carries over (max 5)."),
-        RelicId.DOUBLE_DOWN to RelicDef("Double Down", "A matching pair in one slot triggers twice."),
-        RelicId.QUICK_HAND to RelicDef("Quick Hand", "+1 Reroll per combat."),
-        RelicId.SPIKED_SHIELD to RelicDef("Spiked Shield", "Parry reflects 100% instead of 50%."),
-        RelicId.HEAVY_METAL to RelicDef("Heavy Metal", "Attack dice of 5+ deal +2."),
-        RelicId.RIPOSTE to RelicDef("Riposte", "A Parry adds 5 Charge."),
-        RelicId.EMBERS to RelicDef("Embers", "An Attack pair sets 3 Burn, which stacks."),
-        RelicId.TRICKSTER to RelicDef("Trickster", "Each Flip deals 3 damage."),
-        RelicId.LEECH to RelicDef("Leech Blade", "An Attack run heals 3."),
-        RelicId.SHIELD_BASH to RelicDef("Shield Bash", "Guard also deals half its total as damage."),
-        RelicId.ACROBAT to RelicDef("Acrobat", "A successful dodge deals 8 damage."),
-        RelicId.CAPACITOR to RelicDef("Capacitor", "Heavy Strike deals +10."),
-        RelicId.LUCKY_SIX to RelicDef("Lucky Six", "Each placed 6 adds 1 Charge."),
-        RelicId.SNAKE_EYES to RelicDef("Snake Eyes", "Each placed 1 deals 4 damage."),
-        RelicId.VITALITY to RelicDef("Vitality", "+10 max HP."),
-        RelicId.GOLD_TOOTH to RelicDef("Gold Tooth", "+15 gold for every fight won."),
-        RelicId.OPENING_MOVE to RelicDef("Opening Move", "Attack +8 on the first turn."),
-        RelicId.BLOOD_PACT to RelicDef("Blood Pact", "Attack +4 below half HP."),
-        RelicId.IRON_WILL to RelicDef("Iron Will", "A Guard pair adds 4 Charge."),
+        RelicId.LOADED_EDGE to common("Loaded Edge", 1, 2) { "Your lowest die gets +$it each roll." },
+        RelicId.MOMENTUM to common("Momentum", 5, 10) { "Unused Shield carries over (max $it)." },
+        RelicId.DOUBLE_DOWN to epic("Double Down", 0, 4) {
+            "A pair in one slot triggers twice" + if (it > 0) ", +$it." else "."
+        },
+        RelicId.QUICK_HAND to rare("Quick Hand", 1, 2) { "+$it Reroll per combat." },
+        RelicId.SPIKED_SHIELD to rare("Spiked Shield", 100, 160) { "Parry reflects $it% instead of 50%." },
+        RelicId.HEAVY_METAL to rare("Heavy Metal", 2, 4) { "Attack dice of 5+ deal +$it." },
+        RelicId.RIPOSTE to common("Riposte", 5, 9) { "A Parry adds $it Charge." },
+        RelicId.EMBERS to rare("Embers", 3, 5) { "An Attack pair sets $it Burn, which stacks." },
+        RelicId.TRICKSTER to common("Trickster", 3, 6) { "Each Flip deals $it damage." },
+        RelicId.LEECH to common("Leech Blade", 3, 6) { "An Attack run heals $it." },
+        RelicId.SHIELD_BASH to epic("Shield Bash", 50, 100) { "Guard also deals $it% of its total as damage." },
+        RelicId.ACROBAT to common("Acrobat", 8, 14) { "A successful dodge deals $it damage." },
+        RelicId.CAPACITOR to common("Capacitor", 10, 18) { "Heavy Strike deals +$it." },
+        RelicId.LUCKY_SIX to common("Lucky Six", 2, 4) { "Each placed 6 or higher adds $it Charge." },
+        RelicId.SNAKE_EYES to common("Snake Eyes", 4, 7) { "Each placed die showing 1 deals $it damage." },
+        RelicId.VITALITY to rare("Vitality", 10, 18) { "+$it max HP." },
+        RelicId.GOLD_TOOTH to rare("Gold Tooth", 12, 20) { "+$it gold for every fight won." },
+        RelicId.OPENING_MOVE to common("Opening Move", 8, 14) { "Attack +$it on the first turn." },
+        RelicId.BLOOD_PACT to rare("Blood Pact", 4, 7) { "Attack +$it below half HP." },
+        RelicId.IRON_WILL to common("Iron Will", 4, 8) { "A Guard pair adds $it Charge." },
     )
 }
 
@@ -143,15 +180,6 @@ data class EnemyDef(
     val hpPercent: Int = 100,
     /** One-line special rule shown in the path choice. */
     val trait: String = "",
-)
-
-data class FightDef(
-    val enemy: EnemyId,
-    val hp: Int,
-    val damageBonus: Int,
-    val gold: Int,
-    val title: String = "",
-    val grantsExtraDie: Boolean = false,
 )
 
 object EnemyConfig {
@@ -235,31 +263,126 @@ object EnemyConfig {
             hpPercent = 65,
             trait = "Attack dice of 1-3 bounce off.",
         ),
+        EnemyId.SKELETON to EnemyDef(
+            "Bone Archer",
+            listOf(
+                Intent("LOOSE", speed = 6, damage = 12),
+                Intent("BONE SHIELD", speed = 3, damage = 9, shield = 8),
+                Intent("TAKE AIM", damage = 0, interrupt = 13),
+                Intent("PIERCING SHOT", speed = 5, damage = 23, unblockable = true),
+            ),
+            hpPercent = 85,
+            trait = "Fast arrows, hard to dodge.",
+        ),
+        EnemyId.WRAITH to EnemyDef(
+            "Frost Wraith",
+            listOf(
+                Intent("CHILL TOUCH", speed = 3, damage = 12, hex = Hex.CHILL),
+                Intent("HOWL", damage = 14, undodgeable = true),
+                Intent("GATHER COLD", damage = 0, interrupt = 14),
+                Intent("BLIZZARD", speed = 2, damage = 22, hex = Hex.CHILL),
+            ),
+            hpPercent = 90,
+            trait = "Chills your best die by 2.",
+        ),
+        EnemyId.REVENANT to EnemyDef(
+            "Crypt Revenant",
+            listOf(
+                Intent("RUSTED BLADE", speed = 2, damage = 14, shield = 6),
+                Intent("BULWARK", speed = 1, damage = 8, shield = 14),
+                Intent("WIND BACK", damage = 0, interrupt = 16),
+                Intent("GRAVE CLEAVE", speed = 1, damage = 26),
+            ),
+            hpPercent = 90,
+            trait = "Hides behind heavy shields.",
+        ),
+        EnemyId.IMP to EnemyDef(
+            "Flame Imp",
+            listOf(
+                Intent("SCRATCH", speed = 6, damage = 12),
+                Intent("SNATCH", speed = 5, damage = 9, hex = Hex.STEAL_DIE),
+                Intent("CACKLE", speed = 4, damage = 10, hex = Hex.FLIP_DIE),
+                Intent("FIREBALL", speed = 3, damage = 19, unblockable = true),
+            ),
+            hpPercent = 80,
+            trait = "Steals and curses dice.",
+        ),
+        EnemyId.HOUND to EnemyDef(
+            "Cinder Hound",
+            listOf(
+                Intent("BITE", speed = 4, damage = 15),
+                Intent("LUNGE", speed = 5, damage = 18),
+                Intent("CIRCLE", damage = 0, interrupt = 15),
+                Intent("MAUL", speed = 2, damage = 28),
+                Intent("HEAT WAVE", damage = 12, undodgeable = true),
+            ),
+            hpPercent = 100,
+            trait = "Attacks hard and often.",
+        ),
+        EnemyId.PRIEST to EnemyDef(
+            "Ash Priest",
+            listOf(
+                Intent("SMITE", speed = 2, damage = 16, unblockable = true),
+                Intent("DARK RITE", damage = 0, interrupt = 16, heal = 30),
+                Intent("BINDING", speed = 3, damage = 12, hex = Hex.LOCK_SLOT),
+                Intent("IMMOLATE", damage = 20, undodgeable = true),
+            ),
+            hpPercent = 95,
+            trait = "Heals a lot unless interrupted.",
+        ),
+        EnemyId.DRAKE to EnemyDef(
+            "Ember Drake",
+            listOf(
+                Intent("TALON", speed = 3, damage = 20),
+                Intent("SCALES UP", speed = 2, damage = 12, shield = 14),
+                Intent("INHALE", damage = 0, interrupt = 22),
+                Intent("DRAGONFIRE", damage = 30, undodgeable = true, unblockable = true),
+                Intent("TAIL SWEEP", speed = 4, damage = 18, hex = Hex.LOCK_SLOT),
+            ),
+            hpPercent = 100,
+            trait = "Its breath ignores guard and dodge.",
+        ),
     )
+}
 
-    /** Enemies that can be offered as a path. The first fight is always the Goblin. */
-    val roaming = listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE, EnemyId.GARGOYLE)
+/** One map of ten steps with its own enemies. HP and damage grow with each step. */
+data class ZoneDef(
+    val title: String,
+    val enemies: List<EnemyId>,
+    val boss: EnemyId,
+    val hp: Int,
+    val hpPerStep: Int,
+    val damageBonus: Int,
+    val bossHp: Int,
+    val gold: Int,
+    val bossGold: Int,
+)
 
-    /** [enemy] is the default; roaming fights are replaced by the chosen path. */
-    val run: List<FightDef> = listOf(
-        FightDef(EnemyId.GOBLIN, hp = 65, damageBonus = 0, gold = 20),
-        FightDef(EnemyId.JINX, hp = 69, damageBonus = 0, gold = 25),
-        FightDef(EnemyId.THORNBACK, hp = 89, damageBonus = 0, gold = 45, title = "MINI-BOSS", grantsExtraDie = true),
-        FightDef(EnemyId.GOBLIN, hp = 97, damageBonus = 1, gold = 30),
-        FightDef(EnemyId.JINX, hp = 102, damageBonus = 1, gold = 35),
-        FightDef(EnemyId.WARDEN, hp = 161, damageBonus = 0, gold = 100, title = "BOSS"),
+object ZoneConfig {
+    val all = listOf(
+        ZoneDef(
+            "THE DUNGEON", listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE), EnemyId.THORNBACK,
+            hp = 50, hpPerStep = 4, damageBonus = 0, bossHp = 110, gold = 18, bossGold = 60,
+        ),
+        ZoneDef(
+            "FROZEN CRYPT", listOf(EnemyId.GARGOYLE, EnemyId.SKELETON, EnemyId.WRAITH, EnemyId.REVENANT), EnemyId.WARDEN,
+            hp = 125, hpPerStep = 11, damageBonus = 7, bossHp = 330, gold = 22, bossGold = 80,
+        ),
+        ZoneDef(
+            "EMBER DEPTHS", listOf(EnemyId.IMP, EnemyId.HOUND, EnemyId.PRIEST), EnemyId.DRAKE,
+            hp = 210, hpPerStep = 18, damageBonus = 14, bossHp = 620, gold = 26, bossGold = 120,
+        ),
     )
 }
 
 object MapConfig {
-    /** Bottom to top. Each row with a fight uses the next entry of EnemyConfig.run. */
+    /** Bottom to top: ten steps, ending in the zone's boss. */
     val rows = listOf(
-        RowType.START, RowType.MIXED, RowType.CAMP, RowType.BOSS,
-        RowType.MIXED, RowType.MIXED, RowType.CAMP, RowType.BOSS,
+        RowType.START, RowType.MIXED, RowType.MIXED, RowType.CAMP, RowType.MIXED,
+        RowType.MIXED, RowType.CAMP, RowType.MIXED, RowType.CAMP, RowType.BOSS,
     )
-    /** Which entry of EnemyConfig.run a row uses: camp rows do not count. */
-    fun fightNumber(row: Int): Int = rows.take(row).count { it != RowType.CAMP }
 
-    const val ELITE_PERCENT = 45
-    const val TREASURE_PERCENT = 20
+    const val ELITE_PERCENT = 30
+    const val TREASURE_PERCENT = 15
+    const val SHOP_PERCENT = 10
 }

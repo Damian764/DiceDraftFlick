@@ -1,31 +1,29 @@
 package com.dicedraft.flick.engine
 
-import com.dicedraft.flick.config.EnemyConfig
 import com.dicedraft.flick.config.MapConfig
+import com.dicedraft.flick.config.ZoneConfig
+import com.dicedraft.flick.config.ZoneDef
 import com.dicedraft.flick.model.*
 
 /** Builds the run map. It depends only on the seed, so it is never saved. */
 object MapGen {
     private val cache = HashMap<String, List<List<MapNode>>>()
 
-    fun map(seed: String): List<List<MapNode>> =
-        synchronized(cache) { cache.getOrPut(seed) { build(seed) } }
+    fun map(seed: String, zone: Int): List<List<MapNode>> =
+        synchronized(cache) { cache.getOrPut("$seed/$zone") { build(seed, zone) } }
 
-    private fun build(seed: String): List<List<MapNode>> {
-        val rng = Rng(Seeds.mix(seed, -7))
-        var fight = 0
+    private fun build(seed: String, zone: Int): List<List<MapNode>> {
+        val rng = Rng(Seeds.mix(seed, -7 - zone * 100))
+        val def = ZoneConfig.all[zone]
         val rows = MapConfig.rows.mapIndexed { row, type ->
-            val nodes = when (type) {
-                RowType.START -> listOf(MapNode(row, 0, NodeKind.FIGHT, EnemyConfig.run[0].enemy))
-                RowType.BOSS -> listOf(MapNode(row, 0, NodeKind.BOSS, EnemyConfig.run[fight].enemy))
-                RowType.MIXED -> mixed(rng, row)
-                RowType.CAMP -> rng.shuffled(listOf(NodeKind.REST, NodeKind.TRAIN, NodeKind.SHOP))
+            when (type) {
+                RowType.START -> listOf(MapNode(row, 0, NodeKind.FIGHT, def.enemies.first()))
+                RowType.BOSS -> listOf(MapNode(row, 0, NodeKind.BOSS, def.boss))
+                RowType.MIXED -> mixed(rng, row, def)
+                RowType.CAMP -> rng.shuffled(listOf(NodeKind.REST, NodeKind.TRAIN, NodeKind.SHOP, NodeKind.FORGE))
                     .take(2 + rng.nextInt(2))
-                    // A camp shows the enemy waiting behind it.
-                    .mapIndexed { col, kind -> MapNode(row, col, kind, EnemyConfig.run[fight].enemy) }
+                    .mapIndexed { col, kind -> MapNode(row, col, kind, def.boss) }
             }
-            if (type != RowType.CAMP) fight++
-            nodes
         }
         return rows.mapIndexed { row, nodes ->
             if (row == rows.lastIndex) return@mapIndexed nodes
@@ -34,18 +32,22 @@ object MapGen {
         }
     }
 
-    private fun mixed(rng: Rng, row: Int): List<MapNode> {
+    private fun mixed(rng: Rng, row: Int, zone: ZoneDef): List<MapNode> {
         val size = 2 + rng.nextInt(2)
         // At least one plain fight per row.
         val kinds = listOf(NodeKind.FIGHT) + List(size - 1) {
             val roll = rng.nextInt(100)
+            val elite = MapConfig.ELITE_PERCENT
+            val treasure = elite + MapConfig.TREASURE_PERCENT
             when {
-                roll < MapConfig.ELITE_PERCENT -> NodeKind.ELITE
-                roll < MapConfig.ELITE_PERCENT + MapConfig.TREASURE_PERCENT -> NodeKind.TREASURE
+                // No elites on the first steps.
+                roll < elite -> if (row > 1) NodeKind.ELITE else NodeKind.FIGHT
+                roll < treasure -> NodeKind.TREASURE
+                roll < treasure + MapConfig.SHOP_PERCENT -> NodeKind.SHOP
                 else -> NodeKind.FIGHT
             }
         }
-        val enemies = rng.shuffled(EnemyConfig.roaming)
+        val enemies = rng.shuffled(zone.enemies)
         return rng.shuffled(kinds).mapIndexed { col, kind -> MapNode(row, col, kind, enemies[col]) }
     }
 
