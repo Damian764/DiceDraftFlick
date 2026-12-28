@@ -12,6 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +142,11 @@ private fun nextText(game: GameState): String {
 }
 
 @Composable
-fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Preview, modifier: Modifier) {
+fun EnemyZone(
+    game: GameState, step: ResolveStep?, stepNumber: Int, preview: Preview, modifier: Modifier,
+    /** Reports where the sprite stands, for sparks. */
+    onPlaced: (Offset) -> Unit = {},
+) {
     val enemy = game.enemy
     // Recoil and flash when a step damages the enemy.
     val recoil = remember { Animatable(0f) }
@@ -151,6 +158,16 @@ fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Pre
             recoil.animateTo(0f, tween(360))
         }
     }
+    val strike = remember { Animatable(0f) }
+    LaunchedEffect(stepNumber) {
+        if (step?.kind == StepKind.ENEMY_HIT) {
+            strike.animateTo(1f, tween(80))
+            strike.animateTo(0f, tween(240))
+        }
+    }
+    // The sprite comes apart once its health is gone.
+    val dead = (step?.enemyHp ?: enemy.hp) <= 0
+    val fade by animateFloatAsState(if (dead) 1f else 0f, tween(450), label = "death")
     Box(modifier.clipToBounds()) {
         DungeonBackdrop(Modifier.matchParentSize(), game.zone)
         Column(
@@ -184,13 +201,17 @@ fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Pre
             }
             EnemyArt(
                 enemy.id,
-                Modifier.weight(1f).fillMaxWidth().graphicsLayer {
-                    val r = recoil.value
-                    translationY = -r * 24f
-                    scaleX = 1f + r * 0.08f
-                    scaleY = 1f - r * 0.08f
-                    alpha = if (r > 0.6f) 0.45f else 1f
-                },
+                Modifier.weight(1f).fillMaxWidth()
+                    .onGloballyPositioned { onPlaced(it.boundsInRoot().center) }
+                    .graphicsLayer {
+                        val r = recoil.value
+                        val s = strike.value
+                        translationY = -r * 24f + s * 70f - fade * 40f
+                        scaleX = 1f + r * 0.08f + s * 0.25f + fade * 0.5f
+                        scaleY = 1f - r * 0.08f + s * 0.25f - fade * 0.6f
+                        alpha = 1f - fade
+                    },
+                tint = if (recoil.value > 0.6f) Color.White else null,
             )
         }
     }

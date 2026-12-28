@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dicedraft.flick.data.SaveRepository
+import com.dicedraft.flick.engine.Daily
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Progress
 import com.dicedraft.flick.engine.Settings
@@ -81,12 +82,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun buy(slot: Int) = apply(Action.BuyRelic(slot))
     fun rerollShop() = apply(Action.RerollShop)
     fun leaveShop() = apply(Action.LeaveShop)
+    fun chooseEvent(index: Int) = apply(Action.ChooseEvent(index))
+    fun leaveEvent() = apply(Action.LeaveEvent)
 
     /** A blank seed starts a random run. */
-    fun newRun(typed: String, hero: HeroId, level: Int) {
+    fun newRun(typed: String, hero: HeroId, level: Int) = start { freshRun(typed, hero, level, it) }
+
+    /** [date] is yyyy-MM-dd. Everyone gets the same map and hero, with every relic in the pool. */
+    fun dailyRun(date: String) = start {
+        GameEngine.newRun(Daily.seed(date), Daily.hero(date), 0, emptySet(), daily = date)
+    }
+
+    private fun start(create: (Progress) -> GameState) {
         driver?.cancel()
         val progress = Tracker.abandon(_ui.value.progress, _ui.value.game, System.currentTimeMillis())
-        val game = freshRun(typed, hero, level, progress)
+        val game = create(progress)
         repository.save(game)
         _ui.value = UiState(game, progress = progress, screen = Screen.GAME)
         keep(Tracker.observe(progress, game, game))
@@ -132,6 +142,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update { it.copy(step = step, stepNumber = i + 1) }
                 delay(if (fast) 300 else 650)
             }
+            // Let a kill be seen before the reward covers it.
+            if (result.state.enemy.hp <= 0) delay(if (fast) 200 else 550)
             _ui.update { it.copy(step = null, stepNumber = 0) }
             apply(Action.Advance)
         }

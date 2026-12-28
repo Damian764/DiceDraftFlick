@@ -45,13 +45,13 @@ fun EnemyArt(id: EnemyId, modifier: Modifier, animate: Boolean = true, tint: Col
 }
 
 @Composable
-fun HeroArt(modifier: Modifier, hero: HeroId = HeroId.KNIGHT, animate: Boolean = true) {
+fun HeroArt(modifier: Modifier, hero: HeroId = HeroId.KNIGHT, animate: Boolean = true, tint: Color? = null) {
     val sprite = when (hero) {
         HeroId.KNIGHT -> SPRITE_HERO
         HeroId.ROGUE -> SPRITE_ROGUE
         HeroId.BERSERKER -> SPRITE_BERSERKER
     }
-    PixelSprite(sprite, modifier, if (animate) idle(1400) else ({ 0 }))
+    PixelSprite(sprite, modifier, if (animate) idle(1400) else ({ 0 }), tint)
 }
 
 /** Brick wall, tiled floor and two torches, all on one chunky pixel grid. */

@@ -1,6 +1,9 @@
 package com.dicedraft.flick
 
 import android.app.Application
+import android.os.Looper
+import java.time.Duration
+import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -43,6 +46,45 @@ class ScreenshotTest {
         then()
         compose.mainClock.advanceTimeBy(800)
         compose.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    @Test fun event() = capture("28-event", drafting().copy(phase = Phase.EVENT, event = EventId.GAMBLER, gold = 40))
+
+    @Test fun eventResult() = capture(
+        "29-event-result",
+        drafting().copy(phase = Phase.EVENT, event = EventId.SPRING, eventResult = "Healed 14 HP."),
+    )
+
+    private fun fallen() = drafting().copy(
+        phase = Phase.GAME_OVER, victory = false, kills = 7, damageDealt = 412, bestTurn = 31,
+        turnsPlayed = 29, gold = 54, playerHp = 0,
+    ).let { it.copy(enemy = it.enemy.copy(hp = 6)) }
+
+    @Test fun runEnd() = capture("30-run-end", fallen())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallRunEnd() = capture("31-run-end-small", fallen())
+
+    /** Frames from the middle of a resolving turn, to see the effects. */
+    @Test fun impact() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val state = drafting().put(0, SlotType.ATTACK).put(1, SlotType.ATTACK).put(2, SlotType.GUARD)
+        File(app.filesDir, "run.save").writeText(SaveCodec.encode(state))
+        val viewModel = GameViewModel(app)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { DiceDraftTheme { GameScreen(viewModel) } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.runOnUiThread { viewModel.endTurn() }
+        fun run(millis: Long) {
+            repeat((millis / 50).toInt()) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+                compose.mainClock.advanceTimeBy(50)
+            }
+        }
+        run(350)
+        compose.onRoot().captureRoboImage("build/screens/32-impact.png")
+        run(700)
+        compose.onRoot().captureRoboImage("build/screens/33-impact-later.png")
     }
 
     /** The whole app, starting on the menu, with some history behind it. */

@@ -13,7 +13,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,7 +30,6 @@ import com.dicedraft.flick.config.DiceConfig
 import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.RelicConfig
 import com.dicedraft.flick.config.Rules
-import com.dicedraft.flick.engine.Progress
 import com.dicedraft.flick.engine.Unlock
 import com.dicedraft.flick.model.*
 import com.dicedraft.flick.ui.theme.Palette
@@ -33,13 +37,17 @@ import com.dicedraft.flick.ui.theme.Palette
 /** Dims the board and swallows touches. Cards sit low, within thumb reach. */
 @Composable
 internal fun Scrim(content: @Composable ColumnScope.() -> Unit) {
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(260)) }
     Box(
-        Modifier.fillMaxSize().background(Color(0xF2000000))
+        Modifier.fillMaxSize().graphicsLayer { alpha = enter.value }.background(Color(0xF2000000))
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.fillMaxWidth()
+                .graphicsLayer { translationY = (1f - enter.value) * 90f }
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -149,24 +157,6 @@ fun ShopScreen(game: GameState, onBuy: (Int) -> Unit, onReroll: () -> Unit, onLe
     Button(onClick = onLeave, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text("LEAVE SHOP", fontWeight = FontWeight.Black)
     }
-}
-
-@Composable
-fun GameOverOverlay(
-    game: GameState, progress: Progress, fresh: List<Unlock>,
-    onNewRun: (String, HeroId, Int) -> Unit, onMenu: () -> Unit,
-) = Scrim {
-    Text(
-        if (game.victory) "DUNGEON CLEARED" else "YOU FELL",
-        fontSize = 30.sp, fontWeight = FontWeight.Black,
-        color = if (game.victory) Palette.gold else Palette.blood,
-    )
-    Text("Zone ${game.zone + 1}, step ${game.row + 1} · Run gold ${game.gold}", color = Palette.parchment)
-    fresh.forEach {
-        Text("UNLOCKED: ${unlockTitle(it)}", fontWeight = FontWeight.Black, color = Palette.gold)
-    }
-    SeedPanel(game, progress, confirm = false, onNewRun = onNewRun)
-    OutlinedButton(onClick = onMenu, shape = PixelShape(), modifier = Modifier.fillMaxWidth()) { Text("MAIN MENU") }
 }
 
 fun unlockTitle(unlock: Unlock): String = unlock.hero?.let { HeroConfig.all.getValue(it).title }

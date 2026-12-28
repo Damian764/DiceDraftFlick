@@ -1,6 +1,8 @@
 package com.dicedraft.flick.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +33,11 @@ import com.dicedraft.flick.config.DiceConfig
 import com.dicedraft.flick.config.EnemyConfig
 import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.RelicConfig
+import com.dicedraft.flick.config.ZoneConfig
+import com.dicedraft.flick.engine.Daily
+import com.dicedraft.flick.feedback.Audio
+import com.dicedraft.flick.feedback.Sfx
+import com.dicedraft.flick.feedback.Track
 import com.dicedraft.flick.engine.Progress
 import com.dicedraft.flick.engine.RunOutcome
 import com.dicedraft.flick.engine.RunRecord
@@ -48,15 +55,31 @@ private object NoHaptics : HapticFeedback {
 
 /** The whole app: the menu and its pages around the game. */
 @Composable
-fun App(viewModel: GameViewModel) {
+fun App(viewModel: GameViewModel, audio: Audio? = null) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val settings = ui.progress.settings
+    val game = ui.game
+    val boss = game.enemy.id == ZoneConfig.all[game.zone].boss && !game.elite &&
+        game.phase !in listOf(Phase.PATH, Phase.SHOP, Phase.EVENT, Phase.REWARD)
+    val track = when {
+        ui.screen != Screen.GAME -> Track.MENU
+        game.phase == Phase.GAME_OVER -> null
+        boss -> Track.BOSS
+        else -> listOf(Track.ZONE1, Track.ZONE2, Track.ZONE3)[game.zone]
+    }
+    SideEffect {
+        audio?.soundOn = settings.sound
+        audio?.musicOn = settings.music
+        audio?.music(track)
+    }
     val haptics = if (ui.progress.settings.haptics) LocalHapticFeedback.current else NoHaptics
     val menu = { viewModel.show(Screen.MENU) }
-    CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+    CompositionLocalProvider(LocalHapticFeedback provides haptics, LocalAudio provides audio) {
         if (ui.screen != Screen.GAME && ui.screen != Screen.MENU) BackHandler(onBack = menu)
-        when (ui.screen) {
+        Crossfade(ui.screen, animationSpec = tween(180), label = "screen") { screen ->
+        when (screen) {
             Screen.GAME -> GameScreen(viewModel)
-            Screen.MENU -> MainMenu(ui, viewModel::show)
+            Screen.MENU -> MainMenu(ui, viewModel::show, viewModel::dailyRun)
             Screen.NEW_RUN -> Page("NEW RUN", menu) {
                 val game = ui.game
                 SeedPanel(game, ui.progress, confirm = inProgress(game), onNewRun = viewModel::newRun)
@@ -68,6 +91,7 @@ fun App(viewModel: GameViewModel) {
                 SettingsList(ui.progress.settings, viewModel::changeSettings, viewModel::resetProgress)
             }
         }
+        }
     }
 }
 
@@ -77,8 +101,10 @@ private fun inProgress(game: GameState) =
 private fun heroName(hero: HeroId) = HeroConfig.all.getValue(hero).title
 
 @Composable
-private fun MainMenu(ui: UiState, show: (Screen) -> Unit) {
+private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Unit) {
     val game = ui.game
+    val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(Date()) }
+    var armed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Palette.night)) {
         // The backdrop ends at the characters' feet, so they stand on its floor.
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -110,6 +136,17 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit) {
                     )
                 }
                 MenuItem("NEW RUN", primary = game.phase == Phase.GAME_OVER) { show(Screen.NEW_RUN) }
+                MenuItem(if (armed) "TAP AGAIN: ABANDONS RUN" else "DAILY RUN") {
+                    if (inProgress(game) && !armed) armed = true else daily(today)
+                }
+                val best = ui.progress.dailyScore.takeIf { ui.progress.dailyDate == today }
+                Text(
+                    "Today: ${heroName(Daily.hero(today))}" +
+                        (best?.let { " · your best $it" } ?: " · not played yet") +
+                        (ui.progress.bestScore.takeIf { it > 0 }?.let { " · record $it" } ?: ""),
+                    fontSize = 12.sp, color = Palette.parchment, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MenuItem("CODEX", Modifier.weight(1f)) { show(Screen.CODEX) }
                     MenuItem("UNLOCKS", Modifier.weight(1f)) { show(Screen.UNLOCKS) }
@@ -127,12 +164,14 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit) {
 private fun MenuItem(
     label: String, modifier: Modifier = Modifier.fillMaxWidth(), primary: Boolean = false, onClick: () -> Unit,
 ) {
+    val audio = LocalAudio.current
+    val tap = { audio?.play(Sfx.CLICK); onClick() }
     if (primary) {
-        Button(onClick, modifier.height(54.dp), shape = PixelShape()) {
+        Button(tap, modifier.height(54.dp), shape = PixelShape()) {
             Text(label, fontSize = 18.sp, fontWeight = FontWeight.Black)
         }
     } else {
-        OutlinedButton(onClick, modifier.height(48.dp), shape = PixelShape()) {
+        OutlinedButton(tap, modifier.height(48.dp), shape = PixelShape()) {
             Text(label, fontWeight = FontWeight.Black)
         }
     }
@@ -370,6 +409,9 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
                 Column {
                     Title(result, if (run.outcome == RunOutcome.ABANDONED) Palette.parchment else color)
                     Detail("${heroName(run.hero)} · Level ${run.level} · ${date.format(Date(run.endedAt))}")
+                    if (run.score > 0) {
+                        Detail("Score ${run.score}" + if (run.daily.isNotEmpty()) " · daily ${run.daily}" else "")
+                    }
                 }
             }
             if (openRun == run) {
@@ -397,7 +439,8 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
 
 @Composable
 private fun SettingsList(settings: Settings, change: (Settings) -> Unit, reset: () -> Unit) {
-    Toggle("Sound", "Beeps for dice and hits.", settings.sound) { change(settings.copy(sound = it)) }
+    Toggle("Sound effects", "Dice, hits and jingles.", settings.sound) { change(settings.copy(sound = it)) }
+    Toggle("Music", "Chiptune for the menu and each zone.", settings.music) { change(settings.copy(music = it)) }
     Toggle("Vibration", "Haptic ticks and thuds.", settings.haptics) { change(settings.copy(haptics = it)) }
     Toggle("Screen shake", "Shake on heavy hits.", settings.shake) { change(settings.copy(shake = it)) }
     Toggle("Fast animations", "Turns resolve about twice as fast.", settings.fast) { change(settings.copy(fast = it)) }

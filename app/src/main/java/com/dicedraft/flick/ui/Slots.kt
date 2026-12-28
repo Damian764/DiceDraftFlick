@@ -56,12 +56,14 @@ fun ActionSlot(
     combo: Combo?,
     /** What this slot would read with the selected die in it. */
     projected: String? = null,
+    /** This slot's dice are resolving right now. */
+    firing: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val locked = game.lockedSlot == slot
     val useless = slot == SlotType.EVADE && !Combat.canDodge(game)
     val color = if (locked || useless) Palette.stone else Palette.slot(slot)
-    val scale by animateFloatAsState(if (highlighted) 1.08f else 1f, label = "magnet")
+    val scale by animateFloatAsState(if (firing) 1.14f else if (highlighted) 1.08f else 1f, label = "magnet")
     val dice = game.diceIn(slot)
     val glyph = when (slot) {
         SlotType.ATTACK -> Glyph.SWORD
@@ -91,7 +93,7 @@ fun ActionSlot(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .drawBehind {
                 val outline = PixelShape(4.dp).createOutline(size, layoutDirection, this)
-                val strength = if (highlighted) 0.75f else if (inviting) 0.5f else 0.28f
+                val strength = if (firing) 1f else if (highlighted) 0.75f else if (inviting) 0.5f else 0.28f
                 drawOutline(outline, Palette.night)
                 // Three flat bands instead of a smooth gradient.
                 drawOutline(outline, color.copy(alpha = strength * 0.3f))
@@ -105,7 +107,7 @@ fun ActionSlot(
                 )
                 val dashes = if (slot == SlotType.EVADE)
                     PathEffect.dashPathEffect(floatArrayOf(14f, 10f)) else null
-                val glow = if (highlighted || inviting) 10.dp else 6.dp
+                val glow = if (firing) 16.dp else if (highlighted || inviting) 10.dp else 6.dp
                 drawOutline(outline, color.copy(alpha = 0.25f), style = Stroke(glow.toPx()))
                 drawOutline(outline, color, style = Stroke(3.dp.toPx(), pathEffect = dashes))
             }

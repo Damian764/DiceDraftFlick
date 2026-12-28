@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -28,9 +30,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dicedraft.flick.GameViewModel
 import com.dicedraft.flick.Screen
 import com.dicedraft.flick.config.MapConfig
+import com.dicedraft.flick.config.ZoneConfig
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
-import com.dicedraft.flick.feedback.SoundHooks
+import com.dicedraft.flick.feedback.Sfx
 import com.dicedraft.flick.feedback.thud
 import com.dicedraft.flick.feedback.tick
 import com.dicedraft.flick.model.*
@@ -44,8 +49,7 @@ fun GameScreen(viewModel: GameViewModel) {
     val step = ui.step
     val haptics = LocalHapticFeedback.current
     val settings = ui.progress.settings
-    val sound = remember(settings.sound) { SoundHooks(settings.sound) }
-    DisposableEffect(sound) { onDispose { sound.release() } }
+    val audio = LocalAudio.current
 
     val drag = remember { DragState() }
     var bounce by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
@@ -54,21 +58,79 @@ fun GameScreen(viewModel: GameViewModel) {
     val magnet = with(density) { 18.dp.toPx() }
     val ghost = with(density) { 64.dp.toPx() }
 
-    // Screen shake with a short hitstop before it, on every damaging step.
     val shake = remember { Animatable(0f) }
+    val particles = remember { Particles() }
+    var enemyAt by remember { mutableStateOf(Offset.Zero) }
+    var heroAt by remember { mutableStateOf(Offset.Zero) }
+    val flash = remember { Animatable(0f) }
+    var flashColor by remember { mutableStateOf(Color.White) }
+    val heroHurt = remember { Animatable(0f) }
+
+    // Each resolve step gets a sound, sparks and, when it hurts, a hitstop and a shake.
     LaunchedEffect(ui.stepNumber) {
         if (ui.stepNumber == 0 || step == null) return@LaunchedEffect
-        sound.step(step.kind)
-        haptics.thud()
-        val heavy = step.kind in listOf(
-            StepKind.ATTACK, StepKind.ENEMY_HIT, StepKind.PARRY, StepKind.HEAVY_STRIKE, StepKind.THORNS,
-        )
-        if (heavy && settings.shake) {
-            kotlinx.coroutines.delay(70)
-            for (x in listOf(18f, -14f, 9f, -5f, 0f)) shake.animateTo(x, tween(35))
+        val amount = amountOf(step.text)
+        // The pitch climbs with every step of the chain.
+        val rate = 1f + 0.07f * (ui.stepNumber - 1).coerceAtMost(8)
+        audio?.play(soundOf(step, amount), rate)
+        val dealt = step.onEnemy &&
+            step.kind in listOf(StepKind.ATTACK, StepKind.PARRY, StepKind.HEAVY_STRIKE)
+        val taken = step.kind == StepKind.ENEMY_HIT || step.kind == StepKind.THORNS
+        if (dealt || taken) haptics.thud() else haptics.tick()
+        val unit = with(density) { 6.dp.toPx() }
+        if (dealt) {
+            val colors = if (step.kind == StepKind.PARRY) listOf(Palette.gold, Color.White)
+            else listOf(Palette.blood, Color(0xFFFF8A1F), Color.White)
+            particles.burst(enemyAt, colors, 8 + amount.coerceAtMost(40), unit * 70, unit)
+        }
+        if (taken) particles.burst(heroAt, listOf(Palette.blood, Color(0xFF7A1F26)), 18, unit * 50, unit)
+        when (step.kind) {
+            StepKind.GUARD -> particles.burst(heroAt, listOf(Palette.shield, Color.White), 14, unit * 35, unit)
+            StepKind.HEAL, StepKind.OVERKILL -> particles.burst(
+                if (step.onEnemy) enemyAt else heroAt,
+                if ("GOLD" in step.text) listOf(Palette.gold, Color.White) else listOf(Color(0xFF6FCF7C)),
+                16, unit * 40, unit,
+            )
+            StepKind.CHARGE -> particles.burst(heroAt, listOf(Palette.charge, Color.White), 14, unit * 35, unit)
+            else -> Unit
+        }
+        if (dealt && step.enemyHp <= 0) {
+            audio?.play(Sfx.DEATH)
+            particles.burst(enemyAt, listOf(Palette.parchment, Palette.blood, Palette.gold), 70, unit * 100, unit * 1.4f)
+        }
+        if (dealt || taken) {
+            flashColor = if (taken) Palette.blood else Color.White
+            launch {
+                flash.snapTo((0.08f + amount * 0.008f).coerceAtMost(0.4f))
+                flash.animateTo(0f, tween(220))
+            }
+            if (taken) launch {
+                heroHurt.snapTo(1f)
+                heroHurt.animateTo(0f, tween(300))
+            }
+            if (settings.shake) {
+                delay((30L + amount * 2).coerceAtMost(90L))
+                val power = (10f + amount * 1.1f).coerceAtMost(46f)
+                for (x in listOf(1f, -0.8f, 0.55f, -0.35f, 0.15f, 0f)) shake.animateTo(x * power, tween(28))
+            }
         }
     }
-    LaunchedEffect(game.phase) { if (game.phase == Phase.ROLLING) sound.roll() }
+    LaunchedEffect(game.phase) {
+        when (game.phase) {
+            Phase.ROLLING -> audio?.play(Sfx.ROLL)
+            Phase.GAME_OVER -> audio?.play(if (game.victory) Sfx.WIN else Sfx.LOSE)
+            else -> Unit
+        }
+    }
+    LaunchedEffect(drag.dieId) { if (drag.dieId != null) audio?.play(Sfx.PICK) }
+
+    // A new pair or run gets its own jingle.
+    val combos = if (game.phase == Phase.DRAFTING) SlotType.entries.count { Combat.combo(game, it) != null } else 0
+    var combosBefore by remember { mutableStateOf(combos) }
+    LaunchedEffect(combos) {
+        if (combos > combosBefore) audio?.play(Sfx.COMBO)
+        combosBefore = combos
+    }
 
     val hovered = drag.dieId?.let { id ->
         drag.slotAt(drag.position, magnet)?.takeIf { GameEngine.canAssign(game, id, it) }
@@ -91,14 +153,23 @@ fun GameScreen(viewModel: GameViewModel) {
     fun place(dieId: Int, slot: SlotType): Boolean {
         val ok = viewModel.assign(dieId, slot)
         if (ok) {
-            haptics.tick(); sound.place()
+            haptics.tick(); audio?.play(Sfx.PLACE)
         } else {
-            haptics.thud(); sound.reject()
+            haptics.thud(); audio?.play(Sfx.REJECT)
         }
         return ok
     }
 
     val drafting = game.phase == Phase.DRAFTING
+    // Three hints across the opening turns of the very first run.
+    var seenTip by rememberSaveable { mutableStateOf(0) }
+    val tipKey = if (ui.progress.runs == 0 && game.zone == 0 && game.row == 0 && drafting) game.turn else 0
+    val tip = when (tipKey.takeIf { it != seenTip }) {
+        1 -> "Flick or drag each die into a slot. ATTACK hurts, GUARD blocks. Then END TURN."
+        2 -> "Two dice in one slot make combos: a PAIR (3+3) or a RUN (3+4)."
+        3 -> "The enemy shows its next hit. GUARD exactly that number to PARRY it back."
+        else -> null
+    }
     val picked = game.dice.find { it.id == ui.selectedDie && it.slot == null && !it.stolen }
 
     /** What the slot's number would become with the selected die added. */
@@ -124,6 +195,7 @@ fun GameScreen(viewModel: GameViewModel) {
             selected = ui.selectedDie == die.id,
             onTap = {
                 haptics.tick()
+                audio?.play(Sfx.CLICK)
                 if (die.slot == null) viewModel.selectDie(die.id) else viewModel.unassign(die.id)
             },
             onDrop = { velocity ->
@@ -182,7 +254,8 @@ fun GameScreen(viewModel: GameViewModel) {
             }
 
             Box(Modifier.weight(0.35f).fillMaxWidth()) {
-                EnemyZone(game, step, ui.stepNumber, preview, Modifier.matchParentSize())
+                EnemyZone(game, step, ui.stepNumber, preview, Modifier.matchParentSize()) { enemyAt = it }
+                if (tip != null) TipCard(tip, Modifier.align(Alignment.BottomCenter).padding(6.dp)) { seenTip = tipKey }
                 // Owned relics, down the side. Tap to read them.
                 Column(
                     Modifier.align(Alignment.BottomStart).padding(4.dp)
@@ -210,10 +283,13 @@ fun GameScreen(viewModel: GameViewModel) {
                     }
                     HeroArt(
                         hero = game.hero,
-                        modifier = Modifier.fillMaxHeight().aspectRatio(1f).graphicsLayer {
-                            translationX = lunge.value * 60f
-                            translationY = -lunge.value * 40f
-                        },
+                        modifier = Modifier.fillMaxHeight().aspectRatio(1f)
+                            .onGloballyPositioned { heroAt = it.boundsInRoot().center }
+                            .graphicsLayer {
+                                translationX = lunge.value * 60f - heroHurt.value * 28f
+                                translationY = -lunge.value * 40f
+                            },
+                        tint = if (heroHurt.value > 0.55f) Color.White else null,
                     )
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         HpBar(
@@ -259,6 +335,7 @@ fun GameScreen(viewModel: GameViewModel) {
                             die = { dieView(it, 34) },
                             combo = Combat.combo(previewState, slot),
                             projected = projected(slot),
+                            firing = step != null && ui.stepNumber > 0 && slotOf(step.kind) == slot,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -269,17 +346,37 @@ fun GameScreen(viewModel: GameViewModel) {
                 game = game,
                 bounce = bounce,
                 onBounceDone = { bounce = null },
-                onReroll = { haptics.thud(); sound.roll(); viewModel.reroll() },
-                onEndTurn = { viewModel.endTurn() },
+                onReroll = { haptics.thud(); audio?.play(Sfx.ROLL); viewModel.reroll() },
+                onEndTurn = { audio?.play(Sfx.CLICK); viewModel.endTurn() },
                 selected = picked,
-                onFlip = { haptics.thud(); sound.roll(); viewModel.flip() },
+                onFlip = { haptics.thud(); audio?.play(Sfx.FLIP); viewModel.flip() },
                 die = { die, size -> dieView(die, size.value.toInt()) },
                 modifier = Modifier.weight(0.32f).fillMaxWidth(),
             )
         }
 
+        particles.Layer(origin)
+        if (flash.value > 0f) Box(Modifier.fillMaxSize().background(flashColor.copy(alpha = flash.value)))
+        val hp = step?.playerHp ?: game.playerHp
+        if (game.phase != Phase.GAME_OVER && hp * 10 <= game.playerMaxHp * 3) DangerEdges()
+
         if (step != null && step.text.isNotEmpty()) {
-            FloatingText(step, ui.stepNumber)
+            HitText(
+                step.text, ui.stepNumber, colorOf(step), amountOf(step.text),
+                if (step.onEnemy) 0.22f else 0.46f,
+            )
+        }
+
+        // Name the boss, or the zone as it opens.
+        val boss = game.enemy.id == ZoneConfig.all[game.zone].boss && !game.elite
+        if (drafting && game.turn == 1 && (boss || game.row == 0)) {
+            LaunchedEffect(game.fightIndex) { if (boss) audio?.play(Sfx.BOSS) }
+            Banner(
+                if (boss) "BOSS" else "ZONE ${game.zone + 1}",
+                if (boss) game.enemy.name else ZoneConfig.all[game.zone].title,
+                if (boss) Palette.blood else Palette.gold,
+                game.fightIndex,
+            )
         }
 
         drag.dieId?.let { id ->
@@ -291,11 +388,26 @@ fun GameScreen(viewModel: GameViewModel) {
         }
 
         when (game.phase) {
-            Phase.REWARD -> RewardOverlay(game, viewModel::pickReward)
-            Phase.FORGE -> ForgeOverlay(game, viewModel::pickReward)
-            Phase.SHOP -> ShopScreen(game, viewModel::buy, viewModel::rerollShop, viewModel::leaveShop)
+            Phase.REWARD -> RewardOverlay(game) { audio?.play(Sfx.COMBO); viewModel.pickReward(it) }
+            Phase.FORGE -> ForgeOverlay(game) { audio?.play(Sfx.PARRY); viewModel.pickReward(it) }
+            Phase.SHOP -> ShopScreen(
+                game,
+                onBuy = { audio?.play(Sfx.COIN); viewModel.buy(it) },
+                onReroll = { audio?.play(Sfx.ROLL); viewModel.rerollShop() },
+                onLeave = { audio?.play(Sfx.CLICK); viewModel.leaveShop() },
+            )
+            Phase.EVENT -> EventOverlay(
+                game,
+                onChoose = { audio?.play(Sfx.STUN); viewModel.chooseEvent(it) },
+                onLeave = { audio?.play(Sfx.CLICK); viewModel.leaveEvent() },
+            )
             Phase.PATH -> MapOverlay(game, viewModel::pickPath, viewModel::newRun, ui.progress, toMenu, onClose = null)
-            Phase.GAME_OVER -> GameOverOverlay(game, ui.progress, ui.fresh, viewModel::newRun, toMenu)
+            Phase.GAME_OVER -> RunEndScreen(
+                game, ui.progress, ui.fresh,
+                onPlay = { hero, level -> viewModel.newRun("", hero, level) },
+                onOptions = { viewModel.show(Screen.NEW_RUN) },
+                onMenu = toMenu,
+            )
             else -> if (showMap) {
                 MapOverlay(
                     game, viewModel::pickPath,
@@ -324,27 +436,37 @@ private fun MenuButton(onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun BoxScope.FloatingText(step: ResolveStep, number: Int) {
-    val rise = remember(number) { Animatable(0f) }
-    LaunchedEffect(number) { rise.animateTo(1f, tween(600)) }
-    val color = when (step.kind) {
-        StepKind.GUARD, StepKind.HEAL -> Palette.shield
-        StepKind.CHARGE, StepKind.STUNNED -> Palette.charge
-        StepKind.EVADE, StepKind.DODGE, StepKind.PARRY, StepKind.INTERRUPT -> Palette.gold
-        else -> Palette.blood
-    }
-    Text(
-        step.text,
-        fontSize = 32.sp, fontWeight = FontWeight.Black, color = color,
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .wrapContentWidth()
-            .graphicsLayer {
-                val height = 800.dp.toPx()
-                translationY = height * (if (step.onEnemy) 0.22f else 0.48f) - rise.value * 80f
-                alpha = 1f - rise.value * rise.value
-            },
-    )
+private fun amountOf(text: String): Int =
+    Regex("\\d+").findAll(text).lastOrNull()?.value?.toIntOrNull() ?: 0
+
+private fun soundOf(step: ResolveStep, amount: Int): Sfx = when (step.kind) {
+    StepKind.ATTACK -> if (amount >= 15) Sfx.HEAVY else Sfx.HIT
+    StepKind.HEAVY_STRIKE -> Sfx.HEAVY
+    StepKind.PARRY -> Sfx.PARRY
+    StepKind.ENEMY_HIT, StepKind.THORNS -> Sfx.HURT
+    StepKind.GUARD -> Sfx.BLOCK
+    StepKind.DODGE -> Sfx.DODGE
+    StepKind.EVADE -> Sfx.REJECT
+    StepKind.CHARGE, StepKind.WIND_UP -> Sfx.CHARGE
+    StepKind.STUNNED, StepKind.INTERRUPT -> Sfx.STUN
+    StepKind.HEAL -> if ("GOLD" in step.text) Sfx.COIN else Sfx.HEAL
+    StepKind.OVERKILL -> Sfx.COIN
+}
+
+private fun colorOf(step: ResolveStep) = when (step.kind) {
+    StepKind.GUARD -> Palette.shield
+    StepKind.HEAL -> if ("GOLD" in step.text) Palette.gold else Color(0xFF6FCF7C)
+    StepKind.CHARGE, StepKind.STUNNED -> Palette.charge
+    StepKind.EVADE, StepKind.DODGE, StepKind.PARRY, StepKind.INTERRUPT, StepKind.OVERKILL -> Palette.gold
+    else -> Color(0xFFFF5A4A)
+}
+
+/** The slot a step came from, so it can light up. */
+private fun slotOf(kind: StepKind): SlotType? = when (kind) {
+    StepKind.ATTACK -> SlotType.ATTACK
+    StepKind.GUARD -> SlotType.GUARD
+    StepKind.DODGE, StepKind.EVADE -> SlotType.EVADE
+    StepKind.CHARGE -> SlotType.CHARGE
+    StepKind.PARRY -> SlotType.GUARD
+    else -> null
 }

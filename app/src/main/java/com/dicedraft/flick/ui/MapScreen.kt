@@ -51,6 +51,7 @@ private fun colorOf(kind: NodeKind) = when (kind) {
     NodeKind.TRAIN -> Palette.charge
     NodeKind.FORGE -> Color(0xFFFF9A52)
     NodeKind.SHOP, NodeKind.TREASURE -> Palette.gold
+    NodeKind.EVENT -> Palette.shield
 }
 
 private fun symbolOf(kind: NodeKind) = when (kind) {
@@ -59,6 +60,7 @@ private fun symbolOf(kind: NodeKind) = when (kind) {
     NodeKind.SHOP -> "SHOP"
     NodeKind.TREASURE -> "LOOT"
     NodeKind.FORGE -> "FORGE"
+    NodeKind.EVENT -> "?"
     else -> null
 }
 
@@ -73,6 +75,7 @@ private fun describe(node: MapNode, game: GameState): Pair<String, String> {
         NodeKind.TRAIN -> "Train" to "+1 Flip in every fight from now on."
         NodeKind.SHOP -> "Shop" to "Relics for sale. You have ${game.gold} gold."
         NodeKind.FORGE -> "Forge" to "Upgrade a die or a relic."
+        NodeKind.EVENT -> "Unknown" to "Something is waiting. It may help, or it may cost you."
         NodeKind.TREASURE -> "Treasure" to "+${Rules.TREASURE_GOLD} gold and heal ${Rules.TREASURE_HEAL}."
     }
 }
