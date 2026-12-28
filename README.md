@@ -41,7 +41,7 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 - Flip turns a tray die to its opposite face, 3 times per fight.
 
 ## The run (0.7)
-- A branching map, generated from a seed: 6 fights and 2 camp rows.
+- A branching map per zone, generated from a seed: ten steps ending in a boss.
 - Nodes: fight, Elite (more HP and damage, double gold, +5 max HP), loot, rest,
   train (+1 Flip) and shop (random relic for 60 gold).
 - **MAP** (top bar) shows the whole map and the seed, and starts a new or seeded run.
@@ -65,7 +65,7 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 
 ## Menu (0.10)
 - The app opens on a menu: Continue, New run, Codex, Unlocks, History, Settings.
-- Unlocks: Rogue (beat a mini-boss), Berserker (15 kills) and six relics. Levels open by winning.
+- Unlocks: Rogue (beat the first zone boss), Berserker (15 kills) and six relics. Levels open by winning.
 - Android back, or the three-bar button in a fight, returns to the menu; the run is saved.
 - Settings: sound, vibration, screen shake, fast animations, unlock everything, reset progress.
 
