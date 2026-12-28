@@ -66,7 +66,7 @@ class ScreenshotTest {
     @Test fun mapDuringFight() = capture("9-map-seed", drafting()) {
         compose.onNodeWithText("MAP").performClick()
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("SEED / NEW RUN").performClick()
+        compose.onNodeWithText("HERO / NEW RUN").performClick()
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
@@ -98,6 +98,9 @@ class ScreenshotTest {
             ),
         )
     }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun rogue() = capture("13-rogue", drafting().copy(hero = HeroId.ROGUE))
 
     @Test fun drafted() = capture(
         "2-drafted",

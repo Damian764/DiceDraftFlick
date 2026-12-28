@@ -7,7 +7,7 @@ import java.util.Properties
 
 /** GameState <-> text. No Android types, so it is unit-testable on the JVM. */
 object SaveCodec {
-    private const val VERSION = "5"
+    private const val VERSION = "6"
 
     fun encode(s: GameState): String {
         val p = Properties()
@@ -25,7 +25,7 @@ object SaveCodec {
         put("unblockable", s.enemy.intent.unblockable); put("undodgeable", s.enemy.intent.undodgeable)
         put("interrupt", s.enemy.intent.interrupt); put("pattern", s.enemy.patternStep); put("flips", s.flips)
         put("heal", s.enemy.intent.heal); put("elite", s.elite); put("flipBonus", s.flipBonus)
-        put("seed", s.seed); put("row", s.row); put("col", s.col)
+        put("hero", s.hero); put("level", s.level); put("burn", s.enemy.burn); put("seed", s.seed); put("row", s.row); put("col", s.col)
         put("dice", s.dice.joinToString(";") {
             "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen}"
         })
@@ -68,7 +68,7 @@ object SaveCodec {
                     str("intent"), int("intentDmg"), int("intentShield"), Hex.valueOf(str("intentHex")), int("intentSpeed"),
                     str("unblockable").toBoolean(), str("undodgeable").toBoolean(), int("interrupt"), int("heal"),
                 ),
-                int("pattern"),
+                int("pattern"), int("burn"),
             ),
             dice = list("dice", ';').map { row ->
                 val f = row.split(',')
@@ -84,6 +84,8 @@ object SaveCodec {
             elite = str("elite").toBoolean(),
             flipBonus = int("flipBonus"),
             seed = str("seed"),
+            hero = HeroId.valueOf(str("hero")),
+            level = int("level"),
             row = int("row"),
             col = int("col"),
             lockedSlot = p.getProperty("locked")?.let { SlotType.valueOf(it) },

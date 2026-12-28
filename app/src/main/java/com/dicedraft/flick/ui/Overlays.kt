@@ -67,18 +67,27 @@ fun RewardOverlay(rewards: List<Reward>, onPick: (Int) -> Unit) = Scrim {
 }
 
 @Composable
-fun GameOverOverlay(game: GameState, onNewRun: (String) -> Unit) = Scrim {
+fun GameOverOverlay(game: GameState, unlocked: Int, onNewRun: (String, HeroId, Int) -> Unit) = Scrim {
     Text(
         if (game.victory) "DUNGEON CLEARED" else "YOU FELL",
         fontSize = 30.sp, fontWeight = FontWeight.Black,
         color = if (game.victory) Palette.gold else Palette.blood,
     )
     Text("Fight ${game.fightIndex + 1} · Run gold ${game.gold}", color = Palette.parchment)
-    SeedPanel(game.seed, confirm = false, onNewRun = onNewRun)
+    SeedPanel(game, unlocked, confirm = false, onNewRun = onNewRun)
 }
 
 @Composable
-fun HelpOverlay(onClose: () -> Unit) = Scrim {
+fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
+    if (game.relics.isNotEmpty()) {
+        Text("YOUR RELICS", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+        Column(Modifier.fillMaxWidth()) {
+            game.relics.forEach {
+                val relic = RelicConfig.all.getValue(it)
+                Text("${relic.title}: ${relic.description}", fontSize = 13.sp, color = Palette.parchment)
+            }
+        }
+    }
     Text("COMBOS", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
     Text("Two dice in one slot. Pair: 3+3. Run: 3+4.", fontSize = 13.sp, color = Palette.parchment)
     val rows = listOf(

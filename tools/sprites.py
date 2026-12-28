@@ -184,7 +184,34 @@ def gargoyle():
     return s
 
 
-SPRITES = {"HERO": hero, "GOBLIN": goblin, "THORNBACK": golem, "JINX": weaver,
+def rogue():
+    s = Sprite()
+    s.rect("black", 11, 26, 14, 30); s.rect("black", 18, 26, 21, 30)
+    s.poly("robe", 9, 17, 23, 17, 25, 27, 7, 27)
+    s.rect("leather", 10, 18, 21, 25); s.rect("gold", 10, 22, 21, 22)
+    s.oval("robe", 8, 3, 23, 19); s.poly("robe", 9, 8, 3, 6, 8, 13)
+    s.rect("flesh", 11, 10, 21, 16); s.rect("black", 13, 11, 14, 12); s.rect("black", 18, 11, 19, 12)
+    s.rect("red", 11, 14, 21, 17)
+    s.poly("blade", 24, 19, 29, 10, 31, 9, 30, 13, 26, 21); s.rect("leather", 22, 20, 25, 22)
+    s.poly("blade", 7, 19, 2, 10, 0, 9, 1, 13, 5, 21); s.rect("leather", 6, 20, 9, 22)
+    return s
+
+
+def berserker():
+    s = Sprite()
+    s.rect("leather", 10, 26, 14, 30); s.rect("leather", 18, 26, 22, 30)
+    s.rect("flesh", 9, 15, 22, 23); s.rect("leather", 9, 22, 22, 26); s.rect("gold", 15, 22, 16, 23)
+    s.rect("flesh", 5, 16, 8, 23); s.rect("flesh", 23, 16, 26, 22)
+    s.oval("flesh", 9, 4, 22, 17)
+    s.poly("red", 9, 11, 8, 3, 13, 5, 16, 1, 19, 5, 23, 3, 22, 11, 19, 7, 12, 7)
+    s.rect("black", 12, 10, 14, 11); s.rect("black", 18, 10, 20, 11)
+    s.poly("red", 11, 13, 21, 13, 19, 20, 16, 18, 13, 20)
+    s.rect("leather", 26, 5, 27, 27); s.poly("blade", 27, 5, 31, 3, 31, 14, 27, 12)
+    s.poly("blade", 25, 6, 22, 5, 22, 12, 25, 11)
+    return s
+
+
+SPRITES = {"ROGUE": rogue, "BERSERKER": berserker, "HERO": hero, "GOBLIN": goblin, "THORNBACK": golem, "JINX": weaver,
            "WARDEN": warden, "CUTPURSE": cutpurse, "OOZE": ooze, "GARGOYLE": gargoyle}
 KOTLIN = "app/src/main/java/com/dicedraft/flick/ui/PixelSprites.kt"
 
@@ -206,7 +233,7 @@ def main():
         lines += [")", ""]
     open(KOTLIN, "w").write("\n".join(lines))
     if len(sys.argv) > 1:
-        sheet = Image.new("RGB", (4 * N, 2 * N), (52, 56, 66))
+        sheet = Image.new("RGB", (4 * N, (len(rendered) + 3) // 4 * N), (52, 56, 66))
         for i, grid in enumerate(rendered.values()):
             for y in range(N):
                 for x in range(N):

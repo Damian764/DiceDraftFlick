@@ -125,7 +125,7 @@ fun ActionSlot(
         )
         // Sockets show how many dice fit.
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(slot.capacity) { i ->
+            repeat(Combat.capacity(game, slot)) { i ->
                 Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                     val d = dice.getOrNull(i)
                     if (d != null) {

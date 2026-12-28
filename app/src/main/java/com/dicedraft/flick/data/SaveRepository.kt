@@ -32,6 +32,15 @@ class SaveRepository(context: Context) {
         }
     }
 
+    private val progress = File(context.filesDir, "unlocked")
+
+    /** Highest difficulty level the player may start. */
+    fun unlockedLevel(): Int = runCatching { progress.readText().trim().toInt() }.getOrDefault(0)
+
+    fun unlockLevel(level: Int) {
+        if (level > unlockedLevel()) runCatching { progress.writeText(level.toString()) }
+    }
+
     private companion object {
         // Outlives any ViewModel; one thread keeps writes in order.
         val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))

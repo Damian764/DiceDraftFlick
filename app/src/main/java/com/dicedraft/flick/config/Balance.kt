@@ -2,6 +2,7 @@ package com.dicedraft.flick.config
 
 import com.dicedraft.flick.model.DieType
 import com.dicedraft.flick.model.EnemyId
+import com.dicedraft.flick.model.HeroId
 import com.dicedraft.flick.model.Hex
 import com.dicedraft.flick.model.Intent
 import com.dicedraft.flick.model.RelicId
@@ -14,6 +15,25 @@ object Rules {
     const val RELIC_PRICE = 60
     const val TREASURE_GOLD = 35
     const val TREASURE_HEAL = 6
+    // Difficulty levels stack: 1 adds HP, 2 adds damage, 3 removes healing and a Flip.
+    const val MAX_LEVEL = 3
+    const val LEVEL_HP_PERCENT = 115
+    const val LEVEL_DAMAGE_BONUS = 2
+
+    // Relic strengths.
+    const val RIPOSTE_CHARGE = 5
+    const val EMBERS_BURN = 3
+    const val TRICKSTER_DAMAGE = 3
+    const val LEECH_HEAL = 3
+    const val ACROBAT_DAMAGE = 8
+    const val CAPACITOR_BONUS = 10
+    const val SNAKE_EYES_DAMAGE = 4
+    const val VITALITY_HP = 10
+    const val GOLD_TOOTH_GOLD = 15
+    const val OPENING_BONUS = 8
+    const val BLOOD_PACT_BONUS = 4
+    const val IRON_WILL_CHARGE = 4
+
     const val ELITE_HP_PERCENT = 125
     const val ELITE_DAMAGE_BONUS = 2
     const val ELITE_MAX_HP_REWARD = 5
@@ -70,10 +90,52 @@ object RelicConfig {
         RelicId.QUICK_HAND to RelicDef("Quick Hand", "+1 Reroll per combat."),
         RelicId.SPIKED_SHIELD to RelicDef("Spiked Shield", "Parry reflects 100% instead of 50%."),
         RelicId.HEAVY_METAL to RelicDef("Heavy Metal", "Attack dice of 5+ deal +2."),
+        RelicId.RIPOSTE to RelicDef("Riposte", "A Parry adds 5 Charge."),
+        RelicId.EMBERS to RelicDef("Embers", "An Attack pair sets 3 Burn, which stacks."),
+        RelicId.TRICKSTER to RelicDef("Trickster", "Each Flip deals 3 damage."),
+        RelicId.LEECH to RelicDef("Leech Blade", "An Attack run heals 3."),
+        RelicId.SHIELD_BASH to RelicDef("Shield Bash", "Guard also deals half its total as damage."),
+        RelicId.ACROBAT to RelicDef("Acrobat", "A successful dodge deals 8 damage."),
+        RelicId.CAPACITOR to RelicDef("Capacitor", "Heavy Strike deals +10."),
+        RelicId.LUCKY_SIX to RelicDef("Lucky Six", "Each placed 6 adds 1 Charge."),
+        RelicId.SNAKE_EYES to RelicDef("Snake Eyes", "Each placed 1 deals 4 damage."),
+        RelicId.VITALITY to RelicDef("Vitality", "+10 max HP."),
+        RelicId.GOLD_TOOTH to RelicDef("Gold Tooth", "+15 gold for every fight won."),
+        RelicId.OPENING_MOVE to RelicDef("Opening Move", "Attack +8 on the first turn."),
+        RelicId.BLOOD_PACT to RelicDef("Blood Pact", "Attack +4 below half HP."),
+        RelicId.IRON_WILL to RelicDef("Iron Will", "A Guard pair adds 4 Charge."),
     )
 }
 
 /** [pattern] is played in order and repeats. */
+data class HeroDef(
+    val title: String,
+    val description: String,
+    val hp: Int,
+    val bonusFlips: Int = 0,
+    val dodgeBonus: Int = 0,
+    val guardSlots: Int = 2,
+    val evadeSlots: Int = 2,
+    /** +1 Attack for each this many missing HP. 0 = off. */
+    val ragePerHp: Int = 0,
+    /** Counter damage on a successful dodge. */
+    val dodgeDamage: Int = 0,
+)
+
+object HeroConfig {
+    val all: Map<HeroId, HeroDef> = mapOf(
+        HeroId.KNIGHT to HeroDef("Knight", "Balanced. No weakness.", hp = 35),
+        HeroId.ROGUE to HeroDef(
+            "Rogue", "+2 Flips, +25% dodge, dodges strike back. One Guard slot.",
+            hp = 36, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 8,
+        ),
+        HeroId.BERSERKER to HeroDef(
+            "Berserker", "Attack grows as HP drops. One Evade slot.",
+            hp = 44, evadeSlots = 1, ragePerHp = 4,
+        ),
+    )
+}
+
 data class EnemyDef(
     val name: String,
     val pattern: List<Intent>,

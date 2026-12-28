@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.config.EnemyConfig
+import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.MapGen
@@ -127,9 +128,19 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
     }
 }
 
+private fun levelText(level: Int) = when (level) {
+    0 -> "Normal"
+    1 -> "Enemies have more HP"
+    2 -> "More HP and damage"
+    else -> "Also no healing after fights, -1 Flip"
+}
+
 /** Seed of this run, and starting another one. [confirm] guards a run in progress. */
 @Composable
-fun SeedPanel(seed: String, confirm: Boolean, onNewRun: (String) -> Unit) {
+fun SeedPanel(game: GameState, unlocked: Int, confirm: Boolean, onNewRun: (String, HeroId, Int) -> Unit) {
+    val seed = game.seed
+    var hero by remember { mutableStateOf(game.hero) }
+    var level by remember { mutableStateOf(game.level.coerceAtMost(unlocked)) }
     var typed by remember { mutableStateOf("") }
     var armed by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
@@ -141,6 +152,37 @@ fun SeedPanel(seed: String, confirm: Boolean, onNewRun: (String) -> Unit) {
                 Text(if (copied) "COPIED" else "COPY")
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroId.entries.forEach { id ->
+                Column(
+                    Modifier.weight(1f)
+                        .background(if (id == hero) Color(0xFF4A3A1C) else Palette.panel, PixelShape())
+                        .border(2.dp, if (id == hero) Palette.gold else Palette.stone, PixelShape())
+                        .clickable { hero = id; armed = false }
+                        .padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    HeroArt(Modifier.size(56.dp), id, animate = false)
+                    Text(
+                        HeroConfig.all.getValue(id).title, fontSize = 12.sp,
+                        fontWeight = FontWeight.Black, color = Palette.parchment, maxLines = 1,
+                    )
+                }
+            }
+        }
+        val picked = HeroConfig.all.getValue(hero)
+        Text("${picked.hp} HP. ${picked.description}", fontSize = 12.sp, color = Palette.parchment)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(shape = PixelShape(), onClick = { level--; armed = false }, enabled = level > 0) { Text("-") }
+            Text(
+                "LEVEL $level: ${levelText(level)}", fontSize = 12.sp, color = Palette.gold,
+                textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+            )
+            OutlinedButton(shape = PixelShape(), onClick = { level++; armed = false }, enabled = level < unlocked) { Text("+") }
+        }
+        if (unlocked < Rules.MAX_LEVEL) {
+            Text("Win a run to unlock the next level.", fontSize = 11.sp, color = Palette.parchment.copy(alpha = 0.6f))
+        }
         OutlinedTextField(
             value = typed,
             onValueChange = { typed = Seeds.clean(it); armed = false },
@@ -150,7 +192,7 @@ fun SeedPanel(seed: String, confirm: Boolean, onNewRun: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
-            shape = PixelShape(), onClick = { if (confirm && !armed) armed = true else onNewRun(typed) },
+            shape = PixelShape(), onClick = { if (confirm && !armed) armed = true else onNewRun(typed, hero, level) },
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -173,7 +215,8 @@ fun SeedPanel(seed: String, confirm: Boolean, onNewRun: (String) -> Unit) {
 fun MapOverlay(
     game: GameState,
     onPick: (Int) -> Unit,
-    onNewRun: (String) -> Unit,
+    onNewRun: (String, HeroId, Int) -> Unit,
+    unlocked: Int,
     onClose: (() -> Unit)?,
 ) = Column(
     Modifier.fillMaxSize().background(Palette.night)
@@ -199,7 +242,7 @@ fun MapOverlay(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
         ) {
-            SeedPanel(game.seed, confirm = true, onNewRun = onNewRun)
+            SeedPanel(game, unlocked, confirm = true, onNewRun = onNewRun)
         }
         OutlinedButton(shape = PixelShape(), onClick = { seeds = false }, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE MAP") }
     } else {
@@ -228,7 +271,7 @@ fun MapOverlay(
             ) { Text("GO", fontWeight = FontWeight.Black) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(shape = PixelShape(), onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text("SEED / NEW RUN") }
+            OutlinedButton(shape = PixelShape(), onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text("HERO / NEW RUN") }
             if (onClose != null) {
                 OutlinedButton(shape = PixelShape(), onClick = onClose, modifier = Modifier.weight(1f)) { Text("CLOSE MAP") }
             }

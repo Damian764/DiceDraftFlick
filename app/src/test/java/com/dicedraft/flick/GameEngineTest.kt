@@ -192,6 +192,51 @@ class GameEngineTest {
         assertEquals("ABC123", Seeds.clean(" abc-123 "))
     }
 
+    private fun GameState.with(vararg relics: RelicId) = copy(relics = relics.toSet())
+
+    @Test fun parryFeedsChargeWithRiposte() {
+        val s = drafting(5, 3).with(RelicId.RIPOSTE).both(SlotType.GUARD).end()
+        assertEquals(Rules.RIPOSTE_CHARGE, s.charge)
+    }
+
+    @Test fun embersBurnEveryTurnAndStack() {
+        val s = drafting(3, 3, intent = Intent("HIT", 0)).with(RelicId.EMBERS).both(SlotType.ATTACK).end()
+        assertEquals(3, s.enemy.burn)
+        assertEquals(100 - 6 - 3, s.enemy.hp)
+    }
+
+    @Test fun tricksterFlipHurtsButNeverKills() {
+        val s = drafting(2).with(RelicId.TRICKSTER)
+        assertEquals(97, GameEngine.reduce(s, Action.Flip(0)).state.enemy.hp)
+        val weak = s.copy(enemy = s.enemy.copy(hp = 2))
+        assertEquals(1, GameEngine.reduce(weak, Action.Flip(0)).state.enemy.hp)
+    }
+
+    @Test fun rogueHasOneGuardSlotAndBetterDodge() {
+        val s = drafting(4, 3).copy(hero = HeroId.ROGUE)
+        assertFalse(GameEngine.canAssign(s.put(0, SlotType.GUARD), 1, SlotType.GUARD))
+        assertEquals(65, Combat.dodgeChance(s.put(0, SlotType.EVADE)))
+    }
+
+    @Test fun berserkerHitsHarderWhenHurt() {
+        val s = drafting(4).copy(hero = HeroId.BERSERKER, playerHp = 24, playerMaxHp = 44)
+        assertEquals(9, Combat.slotPower(s.put(0, SlotType.ATTACK), SlotType.ATTACK))
+    }
+
+    @Test fun higherLevelsAreTougher() {
+        val normal = GameEngine.newRun("LVL")
+        val hard = GameEngine.newRun("LVL", level = 3)
+        assertTrue(hard.enemy.maxHp > normal.enemy.maxHp)
+        assertEquals(normal.enemy.intent.damage + Rules.LEVEL_DAMAGE_BONUS, hard.enemy.intent.damage)
+        assertEquals(normal.flips - 1, hard.flips)
+    }
+
+    @Test fun vitalityRaisesMaxHpWhenPicked() {
+        val s = drafting(6).copy(phase = Phase.REWARD, rewards = listOf(Reward.NewRelic(RelicId.VITALITY)))
+        val after = GameEngine.reduce(s, Action.PickReward(0)).state
+        assertEquals(Rules.PLAYER_HP + Rules.VITALITY_HP, after.playerMaxHp)
+    }
+
     @Test fun dieCanBePulledBack() {
         val s = drafting(6).put(0, SlotType.ATTACK)
         assertNull(GameEngine.reduce(s, Action.Unassign(0)).state.dice[0].slot)
@@ -264,7 +309,7 @@ class GameEngineTest {
     }
 
     private fun playBot(seed: Long): GameState {
-        var s = GameEngine.newRun(seed)
+        var s = GameEngine.newRun(seed.toString(), HeroId.entries[(seed % 3).toInt()], (seed % 4).toInt())
         repeat(5000) {
             assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
             val action = when (s.phase) {

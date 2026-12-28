@@ -168,7 +168,8 @@ fun GameScreen(viewModel: GameViewModel) {
                         }
                     }
                     HeroArt(
-                        Modifier.fillMaxHeight().aspectRatio(1f).graphicsLayer {
+                        hero = game.hero,
+                        modifier = Modifier.fillMaxHeight().aspectRatio(1f).graphicsLayer {
                             translationX = lunge.value * 60f
                             translationY = -lunge.value * 40f
                         },
@@ -240,17 +241,18 @@ fun GameScreen(viewModel: GameViewModel) {
 
         when (game.phase) {
             Phase.REWARD -> RewardOverlay(game.rewards, viewModel::pickReward)
-            Phase.PATH -> MapOverlay(game, viewModel::pickPath, viewModel::newRun, onClose = null)
-            Phase.GAME_OVER -> GameOverOverlay(game, viewModel::newRun)
+            Phase.PATH -> MapOverlay(game, viewModel::pickPath, viewModel::newRun, ui.unlockedLevel, onClose = null)
+            Phase.GAME_OVER -> GameOverOverlay(game, ui.unlockedLevel, viewModel::newRun)
             else -> if (showMap) {
                 MapOverlay(
                     game, viewModel::pickPath,
-                    onNewRun = { showMap = false; viewModel.newRun(it) },
+                    onNewRun = { seed, hero, level -> showMap = false; viewModel.newRun(seed, hero, level) },
+                    unlocked = ui.unlockedLevel,
                     onClose = { showMap = false },
                 )
             }
         }
-        if (help) HelpOverlay { help = false }
+        if (help) HelpOverlay(game) { help = false }
     }
 }
 

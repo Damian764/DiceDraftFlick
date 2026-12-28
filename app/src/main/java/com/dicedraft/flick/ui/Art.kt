@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.dicedraft.flick.model.EnemyId
+import com.dicedraft.flick.model.HeroId
 
 private fun spriteOf(id: EnemyId) = when (id) {
     EnemyId.GOBLIN -> SPRITE_GOBLIN
@@ -37,8 +38,13 @@ fun EnemyArt(id: EnemyId, modifier: Modifier, animate: Boolean = true) {
 }
 
 @Composable
-fun HeroArt(modifier: Modifier) {
-    PixelSprite(SPRITE_HERO, modifier, idle(1400))
+fun HeroArt(modifier: Modifier, hero: HeroId = HeroId.KNIGHT, animate: Boolean = true) {
+    val sprite = when (hero) {
+        HeroId.KNIGHT -> SPRITE_HERO
+        HeroId.ROGUE -> SPRITE_ROGUE
+        HeroId.BERSERKER -> SPRITE_BERSERKER
+    }
+    PixelSprite(sprite, modifier, if (animate) idle(1400) else ({ 0 }))
 }
 
 /** Brick wall, tiled floor and two torches, all on one chunky pixel grid. */

@@ -166,6 +166,9 @@ fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Pre
             )
             Spacer(Modifier.height(4.dp))
             IntentPanel(game, preview)
+            if (enemy.burn > 0) {
+                Text("BURNING ${enemy.burn}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A1F))
+            }
             Text(nextText(game), fontSize = 11.sp, color = Color(0xB3F4EBD8))
             if (enemy.id == EnemyId.GARGOYLE || enemy.id == EnemyId.THORNBACK) {
                 Text(

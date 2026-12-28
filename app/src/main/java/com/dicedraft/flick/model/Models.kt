@@ -11,7 +11,12 @@ enum class SlotType(val title: String, val capacity: Int) {
 
 enum class DieType { STANDARD, HEAVY, SWINGY, FROST }
 
-enum class RelicId { LOADED_EDGE, MOMENTUM, DOUBLE_DOWN, QUICK_HAND, SPIKED_SHIELD, HEAVY_METAL }
+enum class RelicId { LOADED_EDGE, MOMENTUM, DOUBLE_DOWN, QUICK_HAND, SPIKED_SHIELD, HEAVY_METAL,
+    RIPOSTE, EMBERS, TRICKSTER, LEECH, SHIELD_BASH, ACROBAT, CAPACITOR, LUCKY_SIX,
+    SNAKE_EYES, VITALITY, GOLD_TOOTH, OPENING_MOVE, BLOOD_PACT, IRON_WILL,
+}
+
+enum class HeroId { KNIGHT, ROGUE, BERSERKER }
 
 enum class EnemyId { GOBLIN, THORNBACK, JINX, WARDEN, CUTPURSE, OOZE, GARGOYLE }
 
@@ -58,6 +63,8 @@ data class EnemyState(
     val intent: Intent,
     /** Position in the enemy's fixed move cycle. */
     val patternStep: Int = 0,
+    /** Damage taken at the end of every turn. */
+    val burn: Int = 0,
 )
 
 enum class NodeKind {
@@ -107,6 +114,9 @@ data class GameState(
     /** Extra Flips per fight, gained by training. */
     val flipBonus: Int = 0,
     val seed: String = "",
+    val hero: HeroId = HeroId.KNIGHT,
+    /** Difficulty, 0 is normal. */
+    val level: Int = 0,
     /** Current position on the map. */
     val row: Int = 0,
     val col: Int = 0,

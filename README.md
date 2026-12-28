@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 31 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 38 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -48,6 +48,12 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
   The same seed gives the same map and the same opening roll on each turn of each node.
 - Cutpurse steals your best die, Grave Ooze heals unless interrupted, Gargoyle ignores
   Attack dice of 1-3.
+
+## Heroes, relics, levels (0.9)
+- Knight (balanced), Rogue (+2 Flips, +25% dodge, dodges strike back, one Guard slot), Berserker (Attack grows
+  as HP drops, one Evade slot).
+- 20 relics; **?** in the top bar lists the ones you own.
+- Winning unlocks the next of 3 difficulty levels.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

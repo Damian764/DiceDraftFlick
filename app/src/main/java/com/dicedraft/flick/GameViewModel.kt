@@ -3,6 +3,7 @@ package com.dicedraft.flick
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.data.SaveRepository
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Seeds
@@ -21,11 +22,14 @@ data class UiState(
     val step: ResolveStep? = null,
     val stepNumber: Int = 0,
     val selectedDie: Int? = null,
+    val unlockedLevel: Int = 0,
 )
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = SaveRepository(app)
-    private val _ui = MutableStateFlow(UiState(repository.load() ?: GameEngine.newRun(seed())))
+    private val _ui = MutableStateFlow(
+        UiState(repository.load() ?: GameEngine.newRun(seed()), unlockedLevel = repository.unlockedLevel()),
+    )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
     private var driver: Job? = null
 
@@ -57,11 +61,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun pickPath(index: Int) = apply(Action.PickPath(index))
 
     /** A blank seed starts a random run. */
-    fun newRun(typed: String = "") {
+    fun newRun(typed: String, hero: HeroId, level: Int) {
         driver?.cancel()
-        val game = GameEngine.newRun(Seeds.clean(typed).ifEmpty { seed() })
+        val game = GameEngine.newRun(
+            Seeds.clean(typed).ifEmpty { seed() }, hero, level.coerceIn(0, repository.unlockedLevel()),
+        )
         repository.save(game)
-        _ui.value = UiState(game)
+        _ui.value = UiState(game, unlockedLevel = repository.unlockedLevel())
         drive()
     }
 
@@ -71,6 +77,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val result = GameEngine.reduce(before, Action.EndTurn)
         // Persist the outcome first, so closing the app mid-animation loses nothing.
         repository.save(result.state)
+        if (result.state.victory) {
+            repository.unlockLevel(minOf(result.state.level + 1, Rules.MAX_LEVEL))
+        }
         driver?.cancel()
         driver = viewModelScope.launch {
             // Keep the old numbers on screen until each step lands.
@@ -78,7 +87,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 StepKind.STUNNED, "", false, before.playerHp, before.playerShield,
                 before.enemy.hp, before.enemy.shield, before.charge,
             )
-            _ui.value = UiState(result.state, step = opening)
+            _ui.value = UiState(result.state, step = opening, unlockedLevel = repository.unlockedLevel())
             delay(150)
             result.steps.forEachIndexed { i, step ->
                 _ui.update { it.copy(step = step, stepNumber = i + 1) }
@@ -93,7 +102,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val current = _ui.value.game
         val next = GameEngine.reduce(current, action).state
         if (next == current) return
-        _ui.value = UiState(next)
+        _ui.value = UiState(next, unlockedLevel = repository.unlockedLevel())
         repository.save(next)
         drive()
     }
