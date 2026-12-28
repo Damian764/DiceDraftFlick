@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.dicedraft.flick.config.EventId
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Progress
 import com.dicedraft.flick.engine.ProgressCodec
