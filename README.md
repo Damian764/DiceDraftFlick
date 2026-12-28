@@ -42,8 +42,8 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 
 ## The run (0.7)
 - A branching map per zone, generated from a seed: ten steps ending in a boss.
-- Nodes: fight, Elite (more HP and damage, double gold, +5 max HP), loot, rest,
-  train (+1 Flip) and shop (random relic for 60 gold).
+- Nodes: fight, Elite (see below), loot, rest, forge (free upgrade),
+  train (+1 Flip) and shop.
 - **MAP** (top bar) shows the whole map and the seed, and starts a new or seeded run.
   The same seed gives the same map and the same opening roll on each turn of each node.
 - Cutpurse steals your best die, Grave Ooze heals unless interrupted, Gargoyle ignores
