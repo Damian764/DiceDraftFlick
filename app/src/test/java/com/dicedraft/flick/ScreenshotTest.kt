@@ -101,7 +101,10 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun smallAnvil() = capture("35-anvil-small", forged().copy(phase = Phase.ANVIL, anvil = Work.REFORGE))
 
-    @Test fun stampedFight() = capture("36-stamped", forged())
+    @Test fun stampedFight() = capture(
+        "36-stamped",
+        forged().let { s -> s.copy(dice = s.dice.map { Faces.show(it, 5) }) },
+    )
 
     @Test fun anvilReward() = capture(
         "37-anvil-reward",

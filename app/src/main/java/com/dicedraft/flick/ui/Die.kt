@@ -64,6 +64,8 @@ fun DieFace(die: Die, size: Dp, modifier: Modifier = Modifier, selected: Boolean
     val edge = when {
         selected -> Palette.gold
         die.hexed -> Palette.charge
+        // A stamped face is rimmed in the stamp's colour.
+        die.stamp != null -> stampColor(die.stamp)
         else -> Color(0xFF181020)
     }
     Box(modifier.size(size), contentAlignment = Alignment.TopEnd) {
@@ -89,13 +91,13 @@ fun DieFace(die: Die, size: Dp, modifier: Modifier = Modifier, selected: Boolean
                 px(Color(0xFFF2C14E), 1, 12, 3, 3)
                 px(Color.White, 2, 13, 1, 1)
             }
-            // A stamped face wears a coloured tab in its top corner.
-            die.stamp?.let { work ->
-                px(Color(0xFF181020), 0, 0, 7, 7)
-                px(stampColor(work), 1, 1, 5, 5)
-                px(Color.White, 2, 2, 2, 2)
-            }
             PIPS[die.face]?.forEach { (x, y) -> px(Color(0xFF181020), 3 + 4 * x, 2 + 3 * y + y / 2, 2, 2) }
+            // And carries a gem on its lower side, clear of the pips.
+            die.stamp?.let { work ->
+                px(Color(0xFF181020), 10, 11, 6, 5)
+                px(stampColor(work), 11, 12, 4, 3)
+                px(Color.White, 12, 12, 1, 1)
+            }
         }
         if (die.bonus > 0) {
             Text("+${die.bonus}", color = Palette.blood, fontSize = 13.sp, fontWeight = FontWeight.Black,
