@@ -43,6 +43,13 @@ object Palette {
         DieType.HEAVY -> Color(0xFF9AA3AD)
         DieType.SWINGY -> Color(0xFFE8B53A)
         DieType.FROST -> Color(0xFFA9E4F5)
+        DieType.EMBER -> Color(0xFFFF9A52)
+        DieType.VAMPIRE -> Color(0xFFD9606E)
+        DieType.STONE -> Color(0xFFB7A48A)
+        DieType.GALE -> Color(0xFF8FE8B8)
+        DieType.SPARK -> Color(0xFFC9A0F5)
+        DieType.GILDED -> Color(0xFFFFDB3D)
+        DieType.PRISM -> Color(0xFFF7A8DC)
     }
 }
 

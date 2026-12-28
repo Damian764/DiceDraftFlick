@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.config.EnemyConfig
 import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.Rules
+import com.dicedraft.flick.config.ZoneConfig
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.MapGen
 import com.dicedraft.flick.engine.Progress
@@ -48,6 +49,7 @@ private fun colorOf(kind: NodeKind) = when (kind) {
     NodeKind.BOSS -> Palette.blood
     NodeKind.REST -> Color(0xFF6FCF7C)
     NodeKind.TRAIN -> Palette.charge
+    NodeKind.FORGE -> Color(0xFFFF9A52)
     NodeKind.SHOP, NodeKind.TREASURE -> Palette.gold
 }
 
@@ -56,6 +58,7 @@ private fun symbolOf(kind: NodeKind) = when (kind) {
     NodeKind.TRAIN -> "TRAIN"
     NodeKind.SHOP -> "SHOP"
     NodeKind.TREASURE -> "LOOT"
+    NodeKind.FORGE -> "FORGE"
     else -> null
 }
 
@@ -64,15 +67,12 @@ private fun describe(node: MapNode, game: GameState): Pair<String, String> {
     return when (node.kind) {
         NodeKind.FIGHT -> enemy.name to enemy.trait
         NodeKind.ELITE -> "ELITE ${enemy.name}" to
-            "${enemy.trait} Tougher. Double gold and +${Rules.ELITE_MAX_HP_REWARD} max HP."
-        NodeKind.BOSS -> enemy.name to enemy.trait
+            "${enemy.trait} A bit tougher. More gold, +${Rules.ELITE_MAX_HP_REWARD} max HP, rare relic."
+        NodeKind.BOSS -> "BOSS: ${enemy.name}" to enemy.trait
         NodeKind.REST -> "Rest" to "Heal ${Rules.REST_HEAL} HP."
         NodeKind.TRAIN -> "Train" to "+1 Flip in every fight from now on."
-        NodeKind.SHOP -> "Shop" to if (GameEngine.canAfford(game)) {
-            "Buy a random relic for ${Rules.RELIC_PRICE} gold."
-        } else {
-            "A relic costs ${Rules.RELIC_PRICE} gold."
-        }
+        NodeKind.SHOP -> "Shop" to "Relics for sale. You have ${game.gold} gold."
+        NodeKind.FORGE -> "Forge" to "Upgrade a die or a relic."
         NodeKind.TREASURE -> "Treasure" to "+${Rules.TREASURE_GOLD} gold and heal ${Rules.TREASURE_HEAL}."
     }
 }
@@ -80,7 +80,7 @@ private fun describe(node: MapNode, game: GameState): Pair<String, String> {
 /** Boss at the top, start at the bottom. */
 @Composable
 private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSelect: (MapNode) -> Unit) {
-    val map = MapGen.map(game.seed)
+    val map = MapGen.map(game.seed, game.zone)
     val open = if (game.phase == Phase.PATH) GameEngine.choices(game) else emptyList()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = maxWidth
@@ -237,11 +237,11 @@ fun MapOverlay(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    var selected by remember(game.row, game.col, game.seed) { mutableStateOf<MapNode?>(null) }
+    var selected by remember(game.zone, game.row, game.col, game.seed) { mutableStateOf<MapNode?>(null) }
     var seeds by remember { mutableStateOf(false) }
     val choosing = game.phase == Phase.PATH
     Text(
-        if (choosing) "CHOOSE YOUR PATH" else "MAP",
+        "ZONE ${game.zone + 1}: ${ZoneConfig.all[game.zone].title}",
         fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold,
     )
     Text(
@@ -277,7 +277,7 @@ fun MapOverlay(
         if (choosing) {
             Button(
                 shape = PixelShape(), onClick = { onPick(index) },
-                enabled = node != null && index >= 0 && GameEngine.canTake(game, node),
+                enabled = node != null && index >= 0,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text("GO", fontWeight = FontWeight.Black) }
         }

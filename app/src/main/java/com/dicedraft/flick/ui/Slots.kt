@@ -54,6 +54,8 @@ fun ActionSlot(
     die: @Composable (Die) -> Unit,
     /** Combo formed by the dice shown, including one being dragged in. */
     combo: Combo?,
+    /** What this slot would read with the selected die in it. */
+    projected: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val locked = game.lockedSlot == slot
@@ -120,8 +122,9 @@ fun ActionSlot(
             )
         }
         Text(
-            value, fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black,
-            color = Palette.parchment, maxLines = 1,
+            projected?.let { "→$it" } ?: value,
+            fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black,
+            color = if (projected != null) Palette.gold else Palette.parchment, maxLines = 1,
         )
         // Sockets show how many dice fit.
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {

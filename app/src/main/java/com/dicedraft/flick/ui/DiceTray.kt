@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.dicedraft.flick.config.DiceConfig
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,7 +90,8 @@ fun DiceTray(
     onBounceDone: () -> Unit,
     onReroll: () -> Unit,
     onEndTurn: () -> Unit,
-    canFlip: Boolean,
+    /** The selected tray die, if any. */
+    selected: Die?,
     onFlip: () -> Unit,
     die: @Composable (Die, Dp) -> Unit,
     modifier: Modifier,
@@ -135,11 +138,19 @@ fun DiceTray(
                 }
             }
         }
-        if (drafting && game.dice.none { it.slot != null }) {
+        val canFlip = selected != null && game.flips > 0
+        val hint = when {
+            !drafting -> null
+            selected != null ->
+                "${selected.type.name}: ${DiceConfig.description(selected.type, selected.upgraded)}"
+            game.dice.none { it.slot != null } -> "Flick a die up, or tap die then slot"
+            else -> null
+        }
+        if (hint != null) {
             Text(
-                "Flick a die up, or tap die then slot",
-                fontSize = 11.sp, color = Palette.parchment.copy(alpha = 0.6f),
-                modifier = Modifier.padding(bottom = 6.dp),
+                hint, fontSize = 11.sp, lineHeight = 13.sp, color = Palette.parchment.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center, maxLines = 2,
+                modifier = Modifier.padding(bottom = 4.dp),
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -149,8 +160,11 @@ fun DiceTray(
                 onClick = onReroll, modifier = Modifier.weight(1f),
             )
             TrayButton(
-                Glyph.FLIP, "FLIP", "${game.flips} left", Palette.charge,
-                enabled = drafting && canFlip && game.flips > 0,
+                Glyph.FLIP,
+                // Say what the flip would do before it is spent.
+                if (canFlip) "${selected!!.value} → ${selected.value - selected.face + 7 - selected.face}" else "FLIP",
+                "${game.flips} left", Palette.charge,
+                enabled = drafting && canFlip,
                 onClick = onFlip, modifier = Modifier.weight(1f),
             )
             TrayButton(

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.model.Die
+import com.dicedraft.flick.model.DieType
 import com.dicedraft.flick.ui.theme.Palette
 
 private val PIPS: Map<Int, List<Pair<Int, Int>>> = mapOf(
@@ -25,6 +26,19 @@ private val PIPS: Map<Int, List<Pair<Int, Int>>> = mapOf(
     4 to listOf(0 to 0, 2 to 0, 0 to 2, 2 to 2),
     5 to listOf(0 to 0, 2 to 0, 1 to 1, 0 to 2, 2 to 2),
     6 to listOf(0 to 0, 2 to 0, 0 to 1, 2 to 1, 0 to 2, 2 to 2),
+)
+
+private val MARKS = mapOf(
+    DieType.HEAVY to "#### #### ....",
+    DieType.SWINGY to "#..# .##. #..#",
+    DieType.FROST to ".#.# ..#. .#.#",
+    DieType.EMBER to ".#.. ###. ###.",
+    DieType.VAMPIRE to "#..# #..# ....",
+    DieType.STONE to ".##. #### ####",
+    DieType.GALE to "###. ...# ###.",
+    DieType.SPARK to "..## .##. ##..",
+    DieType.GILDED to ".##. #..# .##.",
+    DieType.PRISM to ".#.. ###. ####",
 )
 
 /** A 16 x 16 pixel die: outline, lit face, darker side below, square pips. */
@@ -49,6 +63,16 @@ fun DieFace(die: Die, size: Dp, modifier: Modifier = Modifier, selected: Boolean
             px(lerp(body, Color.White, 0.6f), 2, 1, 12, 1)
             px(lerp(body, Color.White, 0.6f), 1, 2, 1, 8)
             px(lerp(body, Color.Black, 0.18f), 14, 2, 1, 9)
+            // A small mark in the lower side tells special dice apart without colour.
+            MARKS[die.type]?.let { mark ->
+                mark.split(' ').forEachIndexed { y, row ->
+                    row.forEachIndexed { x, c -> if (c == '#') px(Color(0xFF181020), 6 + x, 12 + y, 1, 1) }
+                }
+            }
+            if (die.upgraded) {
+                px(Color(0xFFF2C14E), 1, 12, 3, 3)
+                px(Color.White, 2, 13, 1, 1)
+            }
             PIPS[die.face]?.forEach { (x, y) -> px(Color(0xFF181020), 3 + 4 * x, 2 + 3 * y + y / 2, 2, 2) }
         }
         if (die.bonus > 0) {

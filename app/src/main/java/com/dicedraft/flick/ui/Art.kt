@@ -19,6 +19,13 @@ private fun spriteOf(id: EnemyId) = when (id) {
     EnemyId.CUTPURSE -> SPRITE_CUTPURSE
     EnemyId.OOZE -> SPRITE_OOZE
     EnemyId.GARGOYLE -> SPRITE_GARGOYLE
+    EnemyId.SKELETON -> SPRITE_SKELETON
+    EnemyId.WRAITH -> SPRITE_WRAITH
+    EnemyId.REVENANT -> SPRITE_REVENANT
+    EnemyId.IMP -> SPRITE_IMP
+    EnemyId.HOUND -> SPRITE_HOUND
+    EnemyId.PRIEST -> SPRITE_PRIEST
+    EnemyId.DRAKE -> SPRITE_DRAKE
 }
 
 /** Two-frame idle animation. */
@@ -49,7 +56,13 @@ fun HeroArt(modifier: Modifier, hero: HeroId = HeroId.KNIGHT, animate: Boolean =
 
 /** Brick wall, tiled floor and two torches, all on one chunky pixel grid. */
 @Composable
-fun DungeonBackdrop(modifier: Modifier) {
+fun DungeonBackdrop(modifier: Modifier, zone: Int = 0) {
+    // Brick dark, brick light, brick edge, floor, floor tile.
+    val stone = when (zone) {
+        1 -> listOf(0xFF2F4456, 0xFF385066, 0xFF5C7E99, 0xFF24323E, 0xFF3A5566)
+        2 -> listOf(0xFF4A2A28, 0xFF57312C, 0xFF7A4438, 0xFF2A1A18, 0xFF4A2C26)
+        else -> listOf(0xFF33374A, 0xFF3B3F52, 0xFF4A4F66, 0xFF2E2A2C, 0xFF3F3A3A)
+    }.map { Color(it) }
     val frame by rememberInfiniteTransition(label = "torch").animateFloat(
         initialValue = 0f, targetValue = 3f,
         animationSpec = infiniteRepeatable(tween(540, easing = LinearEasing)),
@@ -71,9 +84,9 @@ fun DungeonBackdrop(modifier: Modifier) {
             var x = if (row % 2 == 0) 0 else -6
             while (x < cols) {
                 val odd = (row * 7 + (x + 12) / 12 * 3) % 5
-                val face = if (odd == 0) Color(0xFF3B3F52) else Color(0xFF33374A)
+                val face = if (odd == 0) stone[1] else stone[0]
                 px(face, x, y, 11, 5)
-                px(Color(0xFF4A4F66), x, y, 11, 1)
+                px(stone[2], x, y, 11, 1)
                 if (odd == 2) px(Color(0xFF272A39), x + 3, y + 2, 2, 1)
                 x += 12
             }
@@ -81,7 +94,7 @@ fun DungeonBackdrop(modifier: Modifier) {
             row++
         }
         // Flagstones, getting taller towards the front.
-        px(Color(0xFF2E2A2C), 0, floor, cols, rows - floor)
+        px(stone[3], 0, floor, cols, rows - floor)
         px(Color(0xFF55504C), 0, floor, cols, 1)
         var top = floor + 1
         var height = 3
@@ -89,7 +102,7 @@ fun DungeonBackdrop(modifier: Modifier) {
         while (top < rows) {
             var x = -(band % 2) * 8
             while (x < cols) {
-                px(Color(0xFF3F3A3A), x, top, 15, height - 1)
+                px(stone[4], x, top, 15, height - 1)
                 px(Color(0xFF4D4746), x, top, 15, 1)
                 x += 16
             }

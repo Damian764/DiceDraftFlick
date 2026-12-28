@@ -60,7 +60,7 @@ class ScreenshotTest {
     }
 
     private fun sample() = Progress(
-        unlockedLevel = 1, runs = 4, wins = 1, bestFight = 6, parries = 3, dodges = 7,
+        unlockedLevel = 1, runs = 4, wins = 1, bestFight = 21, bestZone = 3, parries = 3, dodges = 7,
         kills = mapOf(EnemyId.GOBLIN to 6, EnemyId.JINX to 4, EnemyId.THORNBACK to 2),
         seenEnemies = setOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.THORNBACK),
         seenRelics = setOf(RelicId.MOMENTUM, RelicId.VITALITY),
@@ -96,6 +96,51 @@ class ScreenshotTest {
     fun settings() = menu("21-settings") { tap("SETTINGS") }
 
     @Test fun continueRun() = menu("22-continue") { tap("CONTINUE") }
+
+    private fun shopping() = drafting().copy(
+        phase = Phase.SHOP, gold = 90, relics = setOf(RelicId.VITALITY),
+        shop = listOf(RelicId.MOMENTUM, null, RelicId.DOUBLE_DOWN, RelicId.EMBERS, RelicId.SNAKE_EYES),
+    )
+
+    @Test fun shop() = capture("23-shop", shopping())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallShop() = capture("24-shop-small", shopping())
+
+    @Test fun forge() = capture(
+        "25-forge",
+        drafting().copy(
+            phase = Phase.FORGE,
+            rewards = listOf(Reward.UpgradeDie(0, DieType.STANDARD), Reward.UpgradeRelic(RelicId.LEECH)),
+        ),
+    )
+
+    /** Special dice, many relics, a die selected: the busiest the fight screen gets. */
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun busy() {
+        val s = drafting()
+        val types = listOf(DieType.EMBER, DieType.PRISM, DieType.VAMPIRE, DieType.STONE, DieType.GALE)
+        val faces = listOf(5, 2, 6, 3, 4)
+        capture(
+            "26-busy",
+            s.copy(
+                zone = 1, row = 4, relics = RelicId.entries.take(7).toSet(), upgradedRelics = setOf(RelicId.MOMENTUM),
+                enemy = s.enemy.copy(id = EnemyId.WRAITH, name = "Frost Wraith", intent = Intent("CHILL TOUCH", 13, hex = Hex.CHILL, speed = 3)),
+                dice = types.mapIndexed { i, t -> Die(i, t, faces[i], upgraded = i == 0, bonus = if (i == 0) 1 else 0) },
+            ),
+        ) { compose.onNodeWithContentDescription("vampire die showing 6").performClick() }
+    }
+
+    @Test fun lastBoss() {
+        val s = drafting()
+        capture(
+            "27-drake",
+            s.copy(
+                zone = 2, row = 9,
+                enemy = s.enemy.copy(id = EnemyId.DRAKE, name = "Ember Drake", intent = Intent("DRAGONFIRE", 34, undodgeable = true, unblockable = true)),
+            ),
+        )
+    }
 
     private fun drafting(): GameState {
         var s = GameEngine.newRun(7)
@@ -184,7 +229,7 @@ class ScreenshotTest {
         "4-reward",
         drafting().copy(
             phase = Phase.REWARD,
-            rewards = listOf(Reward.NewDie(DieType.FROST), Reward.NewRelic(RelicId.MOMENTUM), Reward.NewDie(DieType.HEAVY)),
+            rewards = listOf(Reward.NewDie(DieType.EMBER), Reward.NewRelic(RelicId.DOUBLE_DOWN), Reward.UpgradeDie(0, DieType.STANDARD)),
         ),
     )
 

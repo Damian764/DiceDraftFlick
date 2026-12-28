@@ -78,6 +78,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun pickReward(index: Int) = apply(Action.PickReward(index))
     fun pickPath(index: Int) = apply(Action.PickPath(index))
+    fun buy(slot: Int) = apply(Action.BuyRelic(slot))
+    fun rerollShop() = apply(Action.RerollShop)
+    fun leaveShop() = apply(Action.LeaveShop)
 
     /** A blank seed starts a random run. */
     fun newRun(typed: String, hero: HeroId, level: Int) {

@@ -72,7 +72,7 @@ fun App(viewModel: GameViewModel) {
 }
 
 private fun inProgress(game: GameState) =
-    game.phase != Phase.GAME_OVER && game.afterResolve != Phase.GAME_OVER && (game.row > 0 || game.turn > 1)
+    game.phase != Phase.GAME_OVER && game.afterResolve != Phase.GAME_OVER && (game.zone > 0 || game.row > 0 || game.turn > 1)
 
 private fun heroName(hero: HeroId) = HeroConfig.all.getValue(hero).title
 
@@ -103,8 +103,8 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit) {
                 if (game.phase != Phase.GAME_OVER) {
                     MenuItem("CONTINUE", primary = true) { show(Screen.GAME) }
                     Text(
-                        "${heroName(game.hero)} · Level ${game.level} · Fight ${game.fightIndex + 1} of " +
-                            "${EnemyConfig.run.size} · HP ${game.playerHp}",
+                        "${heroName(game.hero)} · Level ${game.level} · Zone ${game.zone + 1}, step ${game.row + 1} · " +
+                            "HP ${game.playerHp}",
                         fontSize = 12.sp, color = Palette.parchment, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -215,7 +215,8 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
             CodexTab.DICE -> DieType.entries.forEach { type ->
                 Panel {
                     Title("${type.name} DIE", Palette.die(type))
-                    Detail(DiceConfig.description.getValue(type))
+                    Detail(DiceConfig.description(type, false))
+                    if (type != DieType.STANDARD) Detail("Upgraded: " + DiceConfig.description(type, true))
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DiceConfig.faces.getValue(type).forEachIndexed { i, face -> DieFace(Die(i, type, face), 30.dp) }
                     }
@@ -260,6 +261,7 @@ private fun moveLine(move: Intent): String {
             Hex.LOCK_SLOT -> add("locks a slot")
             Hex.FLIP_DIE -> add("flips a die")
             Hex.STEAL_DIE -> add("steals a die")
+            Hex.CHILL -> add("chills a die")
             Hex.NONE -> Unit
         }
     }
@@ -271,19 +273,27 @@ private fun RelicEntry(id: RelicId, progress: Progress) {
     val relic = RelicConfig.all.getValue(id)
     val locked = Unlock.entries.find { it.relic == id && !progress.isOpen(it) }
     val found = id in progress.seenRelics
+    val tier = relic.tier
     Panel {
-        when {
-            locked != null -> {
-                Title("LOCKED", Palette.parchment.copy(alpha = 0.55f))
-                Detail("${locked.requirement} to unlock.")
-            }
-            found -> {
-                Title(relic.title, Palette.gold)
-                Detail(relic.description)
-            }
-            else -> {
-                Title("???")
-                Detail("Not found yet.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (locked == null && found) RelicIcon(id, 40.dp, Modifier.padding(end = 10.dp))
+            Column {
+                when {
+                    locked != null -> {
+                        Title("LOCKED", Palette.parchment.copy(alpha = 0.55f))
+                        Detail("${locked.requirement} to unlock.")
+                    }
+                    found -> {
+                        Title(relic.title, tierColor(tier))
+                        Detail("${tier.name} · ${RelicConfig.price.getValue(tier)}g in shops")
+                        Detail(relic.description(false))
+                        Detail("Upgraded: ${relic.description(true)}")
+                    }
+                    else -> {
+                        Title("???")
+                        Detail("${tier.name} · not found yet.")
+                    }
+                }
             }
         }
     }
@@ -331,7 +341,7 @@ private fun Bar(fraction: Float) {
 private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
     val progress = ui.progress
     Panel {
-        Title("Runs ${progress.runs} · Wins ${progress.wins} · Furthest fight ${progress.bestFight}")
+        Title("Runs ${progress.runs} · Wins ${progress.wins} · Furthest zone ${progress.bestZone}")
         Detail("Enemies defeated ${progress.totalKills} · Parries ${progress.parries} · Dodges ${progress.dodges}")
     }
     if (progress.history.isEmpty()) Detail("Finished runs will show up here.")
@@ -364,9 +374,10 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
             }
             if (openRun == run) {
                 Detail("Seed ${run.seed}")
-                Detail(
-                    "Relics: " + run.relics.joinToString { RelicConfig.all.getValue(it).title }.ifEmpty { "none" },
-                )
+                if (run.relics.isEmpty()) Detail("No relics.")
+                run.relics.toList().chunked(8).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { row.forEach { RelicIcon(it, 28.dp) } }
+                }
                 val confirm = inProgress(ui.game)
                 Button(
                     onClick = {

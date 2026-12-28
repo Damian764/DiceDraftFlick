@@ -2,6 +2,10 @@ package com.dicedraft.flick.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.dicedraft.flick.engine.GameEngine
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,29 +48,106 @@ internal fun Scrim(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** One reward or upgrade: what it is, what it does, and its icon or faces. */
 @Composable
-fun RewardOverlay(rewards: List<Reward>, onPick: (Int) -> Unit) = Scrim {
-    Text("CHOOSE A REWARD", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
-    rewards.forEachIndexed { index, reward ->
-        val (title, description) = when (reward) {
-            is Reward.NewDie ->
-                "🎲 ${reward.type.name} DIE" to DiceConfig.description.getValue(reward.type)
-            is Reward.NewRelic -> RelicConfig.all.getValue(reward.id).let { "✦ ${it.title}" to it.description }
-        }
-        Card(Modifier.fillMaxWidth().clickable { onPick(index) }, shape = PixelShape()) {
-            Column(Modifier.padding(16.dp)) {
-                Text(title, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                Text(description, fontSize = 14.sp)
-                // Show every face of a new die.
-                if (reward is Reward.NewDie) {
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DiceConfig.faces.getValue(reward.type).forEachIndexed { i, face ->
-                            DieFace(Die(i, reward.type, face), 32.dp)
+private fun RewardCard(game: GameState, reward: Reward, onClick: () -> Unit) {
+    val relicId = (reward as? Reward.NewRelic)?.id ?: (reward as? Reward.UpgradeRelic)?.id
+    val relic = relicId?.let { RelicConfig.all.getValue(it) }
+    val (title, description) = when (reward) {
+        is Reward.NewDie -> "NEW ${reward.type.name} DIE" to DiceConfig.description(reward.type, false)
+        is Reward.UpgradeDie -> "UPGRADE ${reward.type.name} DIE" to DiceConfig.description(reward.type, true)
+        is Reward.NewRelic -> "${relic!!.title} · ${relic.tier.name}" to relic.description(false)
+        is Reward.UpgradeRelic -> "UPGRADE ${relic!!.title}" to relic.description(true)
+    }
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = PixelShape()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (relicId != null) {
+                RelicIcon(relicId, 40.dp, Modifier.padding(end = 10.dp), upgraded = reward is Reward.UpgradeRelic)
+            }
+            Column {
+                Text(title, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Text(description, fontSize = 13.sp, lineHeight = 16.sp)
+                // Show every face of the die.
+                val die = when (reward) {
+                    is Reward.NewDie -> reward.type to false
+                    is Reward.UpgradeDie -> reward.type to true
+                    else -> null
+                }
+                if (die != null) {
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DiceConfig.faces.getValue(die.first).forEachIndexed { i, face ->
+                            DieFace(Die(i, die.first, face, upgraded = die.second), 28.dp)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun RewardOverlay(game: GameState, onPick: (Int) -> Unit) = Scrim {
+    Text("CHOOSE A REWARD", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    game.rewards.forEachIndexed { index, reward -> RewardCard(game, reward) { onPick(index) } }
+}
+
+@Composable
+fun ForgeOverlay(game: GameState, onPick: (Int) -> Unit) = Scrim {
+    Text("THE FORGE", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text("Upgrade one die or relic for free.", fontSize = 13.sp, color = Palette.parchment)
+    // Identical dice are offered once.
+    game.rewards.withIndex()
+        .distinctBy { (_, r) -> if (r is Reward.UpgradeDie) r.type else r }
+        .forEach { (index, reward) -> RewardCard(game, reward) { onPick(index) } }
+}
+
+/** Full screen: five slots, each selling one relic once. */
+@Composable
+fun ShopScreen(game: GameState, onBuy: (Int) -> Unit, onReroll: () -> Unit, onLeave: () -> Unit) = Column(
+    Modifier.fillMaxSize().background(Palette.night)
+        .pointerInput(Unit) { detectTapGestures { } }
+        .systemBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Text("SHOP", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(
+        "GOLD ${game.gold} · HP ${game.playerHp}/${game.playerMaxHp}",
+        fontWeight = FontWeight.Black, color = Palette.parchment,
+    )
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        game.shop.forEachIndexed { slot, id ->
+            val row = Modifier.fillMaxWidth().background(Palette.panel, PixelShape()).padding(8.dp)
+            if (id == null) {
+                Box(row.heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
+                    Text("EMPTY", fontWeight = FontWeight.Black, color = Palette.stone)
+                }
+            } else {
+                val relic = RelicConfig.all.getValue(id)
+                Row(row, verticalAlignment = Alignment.CenterVertically) {
+                    RelicIcon(id, 40.dp)
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(relic.title, fontWeight = FontWeight.Black, fontSize = 14.sp, color = tierColor(relic.tier))
+                        Text(relic.description(false), fontSize = 11.sp, lineHeight = 13.sp, color = Palette.parchment)
+                    }
+                    Button(
+                        onClick = { onBuy(slot) }, enabled = game.gold >= GameEngine.price(id),
+                        shape = PixelShape(), contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier.semantics { contentDescription = "Buy ${relic.title}" },
+                    ) { Text("${GameEngine.price(id)}g", fontWeight = FontWeight.Black) }
+                }
+            }
+        }
+    }
+    OutlinedButton(
+        onClick = onReroll, enabled = GameEngine.canRerollShop(game),
+        shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(48.dp),
+    ) { Text("REROLL SHOP · ${GameEngine.rerollCost(game)}g", fontWeight = FontWeight.Black) }
+    Button(onClick = onLeave, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text("LEAVE SHOP", fontWeight = FontWeight.Black)
     }
 }
 
@@ -80,7 +161,7 @@ fun GameOverOverlay(
         fontSize = 30.sp, fontWeight = FontWeight.Black,
         color = if (game.victory) Palette.gold else Palette.blood,
     )
-    Text("Fight ${game.fightIndex + 1} · Run gold ${game.gold}", color = Palette.parchment)
+    Text("Zone ${game.zone + 1}, step ${game.row + 1} · Run gold ${game.gold}", color = Palette.parchment)
     fresh.forEach {
         Text("UNLOCKED: ${unlockTitle(it)}", fontWeight = FontWeight.Black, color = Palette.gold)
     }
@@ -98,7 +179,15 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
         Column(Modifier.fillMaxWidth()) {
             game.relics.forEach {
                 val relic = RelicConfig.all.getValue(it)
-                Text("${relic.title}: ${relic.description}", fontSize = 13.sp, color = Palette.parchment)
+                val better = it in game.upgradedRelics
+                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RelicIcon(it, 30.dp, upgraded = better)
+                    Text(
+                        "${relic.title}${if (better) " +" else ""}: ${relic.description(better)}",
+                        fontSize = 13.sp, lineHeight = 16.sp, color = Palette.parchment,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
             }
         }
     }

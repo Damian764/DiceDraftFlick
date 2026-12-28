@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dicedraft.flick.GameViewModel
 import com.dicedraft.flick.Screen
-import com.dicedraft.flick.config.Rules
+import com.dicedraft.flick.config.MapConfig
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.feedback.SoundHooks
@@ -99,6 +99,20 @@ fun GameScreen(viewModel: GameViewModel) {
     }
 
     val drafting = game.phase == Phase.DRAFTING
+    val picked = game.dice.find { it.id == ui.selectedDie && it.slot == null && !it.stolen }
+
+    /** What the slot's number would become with the selected die added. */
+    fun projected(slot: SlotType): String? {
+        if (hovered != null || picked == null) return null
+        val next = GameEngine.hypothetical(game, picked.id, slot) ?: return null
+        val after = Combat.preview(next)
+        return when (slot) {
+            SlotType.ATTACK -> "${after.attack}"
+            SlotType.GUARD -> "${after.guard}"
+            SlotType.EVADE -> "${after.dodgeChance}%"
+            SlotType.CHARGE -> "${game.charge + after.charge}"
+        }
+    }
 
     @Composable
     fun dieView(die: Die, size: Int) {
@@ -106,7 +120,7 @@ fun GameScreen(viewModel: GameViewModel) {
             die = die,
             size = size.dp,
             drag = drag,
-            enabled = drafting,
+            enabled = drafting && !die.stolen,
             selected = ui.selectedDie == die.id,
             onTap = {
                 haptics.tick()
@@ -144,8 +158,7 @@ fun GameScreen(viewModel: GameViewModel) {
             ) {
                 MenuButton(toMenu)
                 Text(
-                    "FLOOR ${game.fightIndex / Rules.WAVES_PER_FLOOR + 1} · " +
-                        "WAVE ${game.fightIndex % Rules.WAVES_PER_FLOOR + 1}/${Rules.WAVES_PER_FLOOR}",
+                    "ZONE ${game.zone + 1} · STEP ${game.row + 1}/${MapConfig.rows.size}",
                     fontWeight = FontWeight.Black, color = Palette.parchment,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,7 +181,20 @@ fun GameScreen(viewModel: GameViewModel) {
                 }
             }
 
-            EnemyZone(game, step, ui.stepNumber, preview, Modifier.weight(0.35f).fillMaxWidth())
+            Box(Modifier.weight(0.35f).fillMaxWidth()) {
+                EnemyZone(game, step, ui.stepNumber, preview, Modifier.matchParentSize())
+                // Owned relics, down the side. Tap to read them.
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(4.dp)
+                        .clickable(onClickLabel = "Show relics") { help = true },
+                ) {
+                    game.relics.toList().chunked(4).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 2.dp)) {
+                            row.forEach { RelicIcon(it, 20.dp, upgraded = it in game.upgradedRelics) }
+                        }
+                    }
+                }
+            }
 
             Column(Modifier.weight(0.33f).padding(horizontal = 8.dp)) {
                 Row(
@@ -195,15 +221,24 @@ fun GameScreen(viewModel: GameViewModel) {
                             step?.playerShield ?: game.playerShield,
                             loss = if (drafting) preview.damageTaken else 0,
                         )
-                        val forecast = when {
-                            !drafting -> ""
-                            preview.parry -> "PARRY ready"
-                            preview.dodgeChance > 0 ->
-                                "${preview.dodgeChance}% dodge, else take ${preview.damageTaken}"
-                            preview.damageTaken > 0 -> "You take ${preview.damageTaken}"
-                            else -> "You take no damage"
-                        }
-                        Text(forecast, fontSize = 12.sp, color = Palette.parchment)
+                        val forecast = if (!drafting) "" else buildList {
+                            add(
+                                when {
+                                    preview.parry -> "PARRY ready"
+                                    preview.dodgeChance > 0 ->
+                                        "${preview.dodgeChance}% dodge, else take ${preview.damageTaken}"
+                                    preview.damageTaken > 0 -> "You take ${preview.damageTaken}"
+                                    else -> "You take no damage"
+                                },
+                            )
+                            if (preview.damageDealt > 0) {
+                                add(if (preview.damageDealt >= game.enemy.hp) "KILLS" else "deal ${preview.damageDealt}")
+                            }
+                            if (preview.healed > 0) add("+${preview.healed} HP")
+                            if (preview.gold > 0) add("+${preview.gold} gold")
+                            if (preview.burn > game.enemy.burn) add("burn ${preview.burn}")
+                        }.joinToString(" · ")
+                        Text(forecast, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, color = Palette.parchment)
                     }
                 }
                 Row(
@@ -223,6 +258,7 @@ fun GameScreen(viewModel: GameViewModel) {
                             onClick = { ui.selectedDie?.let { place(it, slot) } },
                             die = { dieView(it, 34) },
                             combo = Combat.combo(previewState, slot),
+                            projected = projected(slot),
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -235,7 +271,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 onBounceDone = { bounce = null },
                 onReroll = { haptics.thud(); sound.roll(); viewModel.reroll() },
                 onEndTurn = { viewModel.endTurn() },
-                canFlip = game.dice.any { it.id == ui.selectedDie && it.slot == null },
+                selected = picked,
                 onFlip = { haptics.thud(); sound.roll(); viewModel.flip() },
                 die = { die, size -> dieView(die, size.value.toInt()) },
                 modifier = Modifier.weight(0.32f).fillMaxWidth(),
@@ -255,7 +291,9 @@ fun GameScreen(viewModel: GameViewModel) {
         }
 
         when (game.phase) {
-            Phase.REWARD -> RewardOverlay(game.rewards, viewModel::pickReward)
+            Phase.REWARD -> RewardOverlay(game, viewModel::pickReward)
+            Phase.FORGE -> ForgeOverlay(game, viewModel::pickReward)
+            Phase.SHOP -> ShopScreen(game, viewModel::buy, viewModel::rerollShop, viewModel::leaveShop)
             Phase.PATH -> MapOverlay(game, viewModel::pickPath, viewModel::newRun, ui.progress, toMenu, onClose = null)
             Phase.GAME_OVER -> GameOverOverlay(game, ui.progress, ui.fresh, viewModel::newRun, toMenu)
             else -> if (showMap) {

@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 46 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 54 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -54,6 +54,14 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
   as HP drops, one Evade slot).
 - 20 relics; **?** in the top bar lists the ones you own.
 - Winning unlocks the next of 3 difficulty levels.
+
+## Zones, shop, upgrades (0.11)
+- Three zones of ten steps, each ending in a boss: The Dungeon, Frozen Crypt, Ember Depths.
+- Dice: Heavy, Swingy, Frost, Ember, Vampire, Stone, Gale, Spark, Gilded, Prism.
+- Relics are Common (35g), Rare (55g) or Epic (85g). Dice and relics can each be upgraded once,
+  at a Forge or as a fight reward.
+- Shop: 5 slots, a bought slot stays empty. Reroll 10g, +10g each time, up to 40g.
+- Elites: +18% HP, +10% damage; more gold, +5 max HP and a rare or epic relic.
 
 ## Menu (0.10)
 - The app opens on a menu: Continue, New run, Codex, Unlocks, History, Settings.

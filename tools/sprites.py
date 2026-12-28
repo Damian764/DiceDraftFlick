@@ -211,7 +211,93 @@ def berserker():
     return s
 
 
-SPRITES = {"ROGUE": rogue, "BERSERKER": berserker, "HERO": hero, "GOBLIN": goblin, "THORNBACK": golem, "JINX": weaver,
+def skeleton():
+    s = Sprite()
+    s.rect("bone", 12, 25, 13, 30); s.rect("bone", 19, 25, 20, 30)
+    s.rect("dark", 11, 18, 21, 25); s.rect("bone", 15, 17, 17, 25)
+    s.rect("bone", 12, 19, 20, 19); s.rect("bone", 12, 21, 20, 21); s.rect("bone", 13, 23, 19, 23)
+    s.oval("bone", 9, 3, 23, 17)
+    s.rect("black", 12, 8, 14, 11); s.rect("black", 18, 8, 20, 11); s.dot("fire", 13, 10, 19, 10)
+    s.rect("black", 13, 14, 19, 14); s.dot("bone", 14, 14, 16, 14, 18, 14)
+    s.poly("leather", 25, 4, 28, 6, 30, 12, 30, 20, 28, 26, 25, 28, 27, 22, 28, 16, 27, 10)
+    s.rect("blade", 25, 4, 25, 28); s.rect("bone", 21, 17, 25, 18)
+    return s
+
+
+def wraith():
+    s = Sprite()
+    s.poly("crystal", 16, 1, 24, 7, 25, 17, 29, 27, 24, 24, 22, 30, 18, 25, 15, 30, 12, 24, 7, 29, 7, 17, 8, 7)
+    s.oval("dark", 10, 6, 22, 17)
+    s.rect("glow", 12, 10, 14, 11); s.rect("glow", 18, 10, 20, 11)
+    s.poly("crystal", 7, 17, 1, 14, 0, 20, 7, 22); s.poly("crystal", 25, 17, 31, 14, 31, 20, 25, 22)
+    s.dot("white", 4, 6, 28, 5, 3, 26, 29, 29)
+    return s
+
+
+def revenant():
+    s = Sprite()
+    s.rect("iron", 10, 25, 14, 30); s.rect("iron", 19, 25, 23, 30)
+    s.rect("dark", 10, 15, 23, 25); s.rect("moss", 14, 18, 16, 24)
+    s.oval("iron", 10, 3, 22, 16); s.rect("black", 12, 9, 20, 12); s.dot("glow", 13, 10, 18, 10)
+    s.rect("bone", 14, 13, 18, 15); s.dot("black", 15, 14, 17, 14)
+    s.poly("steel", 1, 13, 12, 13, 12, 24, 7, 29, 1, 24); s.rect("iron", 5, 16, 7, 24); s.rect("iron", 3, 18, 10, 19)
+    s.poly("blade", 24, 18, 27, 2, 29, 4, 28, 19); s.rect("leather", 23, 19, 30, 20); s.rect("leather", 25, 21, 26, 24)
+    return s
+
+
+def imp():
+    s = Sprite()
+    s.poly("wing", 9, 15, 1, 8, 3, 17, 1, 20, 6, 19, 10, 22); s.poly("wing", 23, 15, 31, 8, 29, 17, 31, 20, 26, 19, 22, 22)
+    s.rect("red", 12, 24, 14, 29); s.rect("red", 18, 24, 20, 29)
+    s.oval("red", 11, 17, 21, 26)
+    s.oval("red", 9, 6, 23, 19)
+    s.poly("bone", 10, 9, 7, 2, 13, 7); s.poly("bone", 22, 9, 25, 2, 19, 7)
+    s.rect("eye", 12, 11, 14, 12); s.rect("eye", 18, 11, 20, 12); s.dot("black", 13, 12, 19, 12)
+    s.rect("black", 12, 15, 20, 16); s.dot("white", 13, 15, 15, 15, 17, 15, 19, 15)
+    s.poly("fire", 25, 27, 28, 22, 29, 25, 31, 23, 30, 29, 26, 30)
+    return s
+
+
+def hound():
+    s = Sprite()
+    s.rect("dark", 8, 23, 11, 30); s.rect("dark", 15, 24, 17, 30); s.rect("dark", 22, 23, 25, 30)
+    s.oval("dark", 9, 14, 29, 26)
+    s.poly("fire", 16, 15, 18, 9, 20, 14, 23, 8, 24, 14, 28, 11, 27, 18)
+    s.poly("red", 28, 18, 31, 12, 31, 20)
+    s.oval("dark", 1, 11, 15, 23); s.rect("dark", 0, 17, 8, 22)
+    s.poly("dark", 8, 13, 9, 5, 13, 12); s.poly("dark", 2, 13, 2, 7, 7, 12)
+    s.rect("fire", 5, 15, 7, 16); s.rect("fire", 11, 15, 12, 16)
+    s.rect("black", 1, 20, 8, 21); s.dot("white", 2, 20, 4, 20, 6, 20)
+    return s
+
+
+def priest():
+    s = Sprite()
+    s.poly("dark", 9, 17, 23, 17, 27, 30, 5, 30)
+    s.rect("red", 14, 18, 18, 30); s.rect("gold", 14, 22, 18, 22)
+    s.oval("dark", 8, 4, 24, 19); s.oval("black", 11, 8, 21, 17)
+    s.rect("fire", 13, 11, 14, 12); s.rect("fire", 18, 11, 19, 12)
+    s.poly("red", 10, 7, 16, 0, 22, 7, 16, 5)
+    s.rect("leather", 27, 9, 28, 30); s.poly("fire", 25, 9, 24, 4, 27, 6, 28, 1, 31, 6, 30, 9)
+    s.rect("flesh", 24, 18, 27, 20); s.rect("flesh", 5, 19, 8, 21)
+    return s
+
+
+def drake():
+    s = Sprite()
+    s.poly("red", 11, 15, 1, 3, 2, 14, 0, 17, 5, 17, 6, 21, 11, 22); s.poly("red", 21, 15, 31, 3, 30, 14, 31, 17, 27, 17, 26, 21, 21, 22)
+    s.rect("red", 9, 25, 13, 30); s.rect("red", 19, 25, 23, 30)
+    s.oval("red", 8, 15, 24, 29); s.oval("gold", 12, 18, 20, 29)
+    s.rect("red", 12, 10, 20, 18)
+    s.oval("red", 8, 3, 24, 15)
+    s.poly("bone", 10, 6, 5, 0, 14, 4); s.poly("bone", 22, 6, 27, 0, 18, 4)
+    s.rect("eye", 11, 7, 13, 8); s.rect("eye", 19, 7, 21, 8); s.dot("black", 13, 8, 19, 8)
+    s.rect("black", 11, 12, 21, 14); s.dot("white", 12, 12, 14, 12, 18, 12, 20, 12); s.rect("fire", 14, 13, 18, 14)
+    return s
+
+
+SPRITES = {"SKELETON": skeleton, "WRAITH": wraith, "REVENANT": revenant, "IMP": imp,
+           "HOUND": hound, "PRIEST": priest, "DRAKE": drake, "ROGUE": rogue, "BERSERKER": berserker, "HERO": hero, "GOBLIN": goblin, "THORNBACK": golem, "JINX": weaver,
            "WARDEN": warden, "CUTPURSE": cutpurse, "OOZE": ooze, "GARGOYLE": gargoyle}
 KOTLIN = "app/src/main/java/com/dicedraft/flick/ui/PixelSprites.kt"
 

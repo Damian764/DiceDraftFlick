@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.config.EnemyConfig
+import com.dicedraft.flick.config.ZoneConfig
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Preview
 import com.dicedraft.flick.model.*
@@ -119,6 +120,7 @@ private fun IntentPanel(game: GameState, preview: Preview) {
                     if (intent.hex == Hex.LOCK_SLOT) Chip("LOCKS ${game.lockedSlot?.title}", Palette.charge)
                     if (intent.hex == Hex.FLIP_DIE) Chip("FLIPS A DIE", Palette.charge)
                     if (intent.hex == Hex.STEAL_DIE) Chip("STEALS A DIE", Palette.charge)
+                    if (intent.hex == Hex.CHILL) Chip("CHILLS A DIE", Palette.shield)
                 }
             }
         }
@@ -150,12 +152,16 @@ fun EnemyZone(game: GameState, step: ResolveStep?, stepNumber: Int, preview: Pre
         }
     }
     Box(modifier.clipToBounds()) {
-        DungeonBackdrop(Modifier.matchParentSize())
+        DungeonBackdrop(Modifier.matchParentSize(), game.zone)
         Column(
             Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val title = if (game.elite) "ELITE" else EnemyConfig.run[game.fightIndex].title
+            val title = when {
+                game.elite -> "ELITE"
+                enemy.id == ZoneConfig.all[game.zone].boss -> "BOSS"
+                else -> ""
+            }
             Text(
                 if (title.isEmpty()) enemy.name else "$title · ${enemy.name}",
                 fontSize = 15.sp, fontWeight = FontWeight.Black, color = Palette.parchment,
