@@ -70,6 +70,13 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallNewRun() = capture("14-newrun-small", drafting()) {
+        compose.onNodeWithText("MAP").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("HERO / NEW RUN").performClick()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun smallMap() = capture("12-map-small", drafting().copy(phase = Phase.PATH))
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
