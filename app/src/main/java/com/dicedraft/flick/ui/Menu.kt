@@ -79,20 +79,26 @@ private fun heroName(hero: HeroId) = HeroConfig.all.getValue(hero).title
 @Composable
 private fun MainMenu(ui: UiState, show: (Screen) -> Unit) {
     val game = ui.game
-    Box(Modifier.fillMaxSize().background(Palette.night)) {
-        DungeonBackdrop(Modifier.fillMaxWidth().fillMaxHeight(0.42f))
-        Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.weight(0.3f))
-            Text("DICE-DRAFT", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Palette.parchment)
-            Text("FLICK", fontSize = 56.sp, fontWeight = FontWeight.Black, color = Palette.gold)
-            Row(Modifier.weight(0.7f).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                HeroArt(Modifier.weight(1f).heightIn(max = 110.dp).fillMaxHeight(), game.hero)
-                EnemyArt(game.enemy.id, Modifier.weight(1f).heightIn(max = 110.dp).fillMaxHeight())
+    Column(Modifier.fillMaxSize().background(Palette.night)) {
+        // The backdrop ends at the characters' feet, so they stand on its floor.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            DungeonBackdrop(Modifier.matchParentSize())
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.weight(0.3f))
+                Text("DICE-DRAFT", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Palette.parchment)
+                Text("FLICK", fontSize = 56.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+                Row(Modifier.weight(0.7f).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    HeroArt(Modifier.weight(1f).heightIn(max = 110.dp).fillMaxHeight(), game.hero)
+                    EnemyArt(game.enemy.id, Modifier.weight(1f).heightIn(max = 110.dp).fillMaxHeight())
+                }
             }
-            Spacer(Modifier.height(20.dp))
+        }
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (game.phase != Phase.GAME_OVER) {
                     MenuItem("CONTINUE", primary = true) { show(Screen.GAME) }
@@ -113,7 +119,6 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit) {
                     MenuItem("SETTINGS", Modifier.weight(1f)) { show(Screen.SETTINGS) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -269,7 +274,7 @@ private fun RelicEntry(id: RelicId, progress: Progress) {
     Panel {
         when {
             locked != null -> {
-                Title("LOCKED", Palette.stone)
+                Title("LOCKED", Palette.parchment.copy(alpha = 0.55f))
                 Detail("${locked.requirement} to unlock.")
             }
             found -> {
