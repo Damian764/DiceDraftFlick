@@ -169,14 +169,14 @@ fun EnemyZone(
     val dead = (step?.enemyHp ?: enemy.hp) <= 0
     val fade by animateFloatAsState(if (dead) 1f else 0f, tween(450), label = "death")
     Box(modifier.clipToBounds()) {
-        DungeonBackdrop(Modifier.matchParentSize(), game.zone)
+        DungeonBackdrop(Modifier.matchParentSize(), game.zone % ZoneConfig.all.size)
         Column(
             Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val title = when {
                 game.elite -> "ELITE"
-                enemy.id == ZoneConfig.all[game.zone].boss -> "BOSS"
+                enemy.id == ZoneConfig.of(game.zone).boss -> "BOSS"
                 else -> ""
             }
             Text(
@@ -193,9 +193,15 @@ fun EnemyZone(
                 Text("BURNING ${enemy.burn}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A1F))
             }
             Text(nextText(game), fontSize = 11.sp, color = Color(0xB3F4EBD8))
+            val def = EnemyConfig.all.getValue(enemy.id)
+            if (def.rule.isNotEmpty()) {
+                Text(
+                    def.rule, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A5A),
+                )
+            }
             if (enemy.id == EnemyId.GARGOYLE || enemy.id == EnemyId.THORNBACK) {
                 Text(
-                    EnemyConfig.all.getValue(enemy.id).trait,
+                    def.trait,
                     fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.gold,
                 )
             }

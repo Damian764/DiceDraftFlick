@@ -28,10 +28,13 @@ object SaveCodec {
         put("heal", s.enemy.intent.heal); put("elite", s.elite); put("flipBonus", s.flipBonus)
         put("zone", s.zone); put("kills", s.kills); put("damage", s.damageDealt); put("bestTurn", s.bestTurn)
         put("turns", s.turnsPlayed); put("daily", s.daily); put("event", s.event); put("eventResult", s.eventResult)
+        put("anvil", s.anvil); put("anvilFrom", s.anvilFrom); put("endless", s.endless)
         put("upgradedRelics", s.upgradedRelics.joinToString(",")); put("shopRerolls", s.shopRerolls)
         put("shop", s.shop.joinToString(",") { it?.name ?: "-" }); put("hero", s.hero); put("level", s.level); put("burn", s.enemy.burn); put("seed", s.seed); put("row", s.row); put("col", s.col)
         put("dice", s.dice.joinToString(";") {
-            "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen},${it.upgraded}"
+            "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen},${it.upgraded}," +
+                "${it.side},${it.stamp?.name ?: "-"}," +
+                (it.sides?.joinToString("/") { s -> "${s.value}:${s.stamp?.name ?: "-"}" } ?: "-")
         })
         put("relics", s.relics.joinToString(",")); put("lockedRelics", s.lockedRelics.joinToString(","))
         put("turnRerolls", s.turnRerolls); put("combatRerolls", s.combatRerolls)
@@ -42,6 +45,7 @@ object SaveCodec {
                 is Reward.NewRelic -> "R:${it.id}"
                 is Reward.UpgradeDie -> "U:${it.dieId}:${it.type}"
                 is Reward.UpgradeRelic -> "V:${it.id}"
+                is Reward.Anvil -> "A:${it.work}"
             }
         })
         put("after", s.afterResolve); put("victory", s.victory)
@@ -78,9 +82,16 @@ object SaveCodec {
             ),
             dice = list("dice", ';').map { row ->
                 val f = row.split(',')
+                fun work(name: String) = if (name == "-") null else Work.valueOf(name)
+                // The last three fields arrived with die forging in 0.13.
+                val sides = f.getOrNull(10)?.takeIf { it != "-" }?.split('/')?.map {
+                    val (value, stamp) = it.split(':')
+                    Side(value.toInt(), work(stamp))
+                }
                 Die(
                     f[0].toInt(), DieType.valueOf(f[1]), f[2].toInt(), f[3].toInt(),
                     if (f[4] == "-") null else SlotType.valueOf(f[4]), f[5].toBoolean(), f[6].toBoolean(), f[7].toBoolean(),
+                    sides, f.getOrNull(8)?.toInt() ?: 0, f.getOrNull(9)?.let(::work),
                 )
             },
             relics = list("relics", ',').map { RelicId.valueOf(it) }.toSet(),
@@ -98,6 +109,9 @@ object SaveCodec {
             daily = p.getProperty("daily").orEmpty(),
             event = p.getProperty("event")?.let { EventId.valueOf(it) },
             eventResult = p.getProperty("eventResult"),
+            anvil = p.getProperty("anvil")?.let { Work.valueOf(it) },
+            anvilFrom = p.getProperty("anvilFrom")?.let { Phase.valueOf(it) } ?: Phase.REWARD,
+            endless = p.getProperty("endless").toBoolean(),
             combatRerolls = int("combatRerolls"),
             flips = int("flips"),
             elite = str("elite").toBoolean(),
@@ -114,6 +128,7 @@ object SaveCodec {
                     "D" -> Reward.NewDie(DieType.valueOf(parts[1]))
                     "U" -> Reward.UpgradeDie(parts[1].toInt(), DieType.valueOf(parts[2]))
                     "V" -> Reward.UpgradeRelic(RelicId.valueOf(parts[1]))
+                    "A" -> Reward.Anvil(Work.valueOf(parts[1]))
                     else -> Reward.NewRelic(RelicId.valueOf(parts[1]))
                 }
             },

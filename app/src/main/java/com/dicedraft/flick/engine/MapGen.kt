@@ -14,7 +14,7 @@ object MapGen {
 
     private fun build(seed: String, zone: Int): List<List<MapNode>> {
         val rng = Rng(Seeds.mix(seed, -7 - zone * 100))
-        val def = ZoneConfig.all[zone]
+        val def = ZoneConfig.of(zone)
         val rows = MapConfig.rows.mapIndexed { row, type ->
             when (type) {
                 RowType.START -> listOf(MapNode(row, 0, NodeKind.FIGHT, def.enemies.first()))

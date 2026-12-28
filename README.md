@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 60 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 69 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -52,8 +52,8 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 ## Heroes, relics, levels (0.9)
 - Knight (balanced), Rogue (+2 Flips, +25% dodge, dodges strike back, one Guard slot), Berserker (Attack grows
   as HP drops, one Evade slot).
-- 20 relics; **?** in the top bar lists the ones you own.
-- Winning unlocks the next of 3 difficulty levels.
+- 27 relics; **?** in the top bar lists the ones you own.
+- Winning unlocks the next of 8 difficulty levels.
 
 ## Zones, shop, upgrades (0.11)
 - Three zones of ten steps, each ending in a boss: The Dungeon, Frozen Crypt, Ember Depths.
@@ -76,6 +76,13 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 - Overkill pays gold. Every run gets a score, with a record to beat.
 - Daily run: one map and hero per calendar day.
 - Run-end screen with one-tap replay; three tips on the very first run.
+
+## Builds, bosses, endless (0.13)
+- Anvil: reforge a die face or stamp it (Ember, Coin, Ward, Mend, Spark, Echo). Offered after fights and at forges.
+- Seven relics built around pairs, stamps and flips.
+- Boss rules: the Golem's roots lock a slot you filled, the Warden takes your best die every second turn,
+  the Drake scorches slots holding two dice.
+- Levels 4-8, each adding a rule. After clearing the dungeon you can keep going for score.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

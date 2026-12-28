@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import com.dicedraft.flick.engine.Faces
 import com.dicedraft.flick.config.DiceConfig
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -162,7 +163,7 @@ fun DiceTray(
             TrayButton(
                 Glyph.FLIP,
                 // Say what the flip would do before it is spent.
-                if (canFlip) "${selected!!.value} → ${selected.value - selected.face + 7 - selected.face}" else "FLIP",
+                if (canFlip) "${selected!!.value} → ${selected.value - selected.face + Faces.turned(selected).face}" else "FLIP",
                 "${game.flips} left", Palette.charge,
                 enabled = drafting && canFlip,
                 onClick = onFlip, modifier = Modifier.weight(1f),

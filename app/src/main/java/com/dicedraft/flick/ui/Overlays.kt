@@ -26,7 +26,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dicedraft.flick.config.AnvilConfig
 import com.dicedraft.flick.config.DiceConfig
+import com.dicedraft.flick.engine.Faces
 import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.RelicConfig
 import com.dicedraft.flick.config.Rules
@@ -66,11 +68,17 @@ private fun RewardCard(game: GameState, reward: Reward, onClick: () -> Unit) {
         is Reward.UpgradeDie -> "UPGRADE ${reward.type.name} DIE" to DiceConfig.description(reward.type, true)
         is Reward.NewRelic -> "${relic!!.title} · ${relic.tier.name}" to relic.description(false)
         is Reward.UpgradeRelic -> "UPGRADE ${relic!!.title}" to relic.description(true)
+        is Reward.Anvil -> "ANVIL: ${AnvilConfig.title(reward.work)}" to AnvilConfig.description(reward.work)
     }
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = PixelShape()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (relicId != null) {
                 RelicIcon(relicId, 40.dp, Modifier.padding(end = 10.dp), upgraded = reward is Reward.UpgradeRelic)
+            }
+            if (reward is Reward.Anvil) {
+                val face = if (reward.work == Work.REFORGE) Die(0, DieType.STANDARD, 6)
+                else Die(0, DieType.STANDARD, 5, stamp = reward.work)
+                DieFace(face, 40.dp, Modifier.padding(end = 10.dp))
             }
             Column {
                 Text(title, fontWeight = FontWeight.Black, fontSize = 16.sp)
@@ -102,7 +110,7 @@ fun RewardOverlay(game: GameState, onPick: (Int) -> Unit) = Scrim {
 @Composable
 fun ForgeOverlay(game: GameState, onPick: (Int) -> Unit) = Scrim {
     Text("THE FORGE", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
-    Text("Upgrade one die or relic for free.", fontSize = 13.sp, color = Palette.parchment)
+    Text("Work one die face, or upgrade a die or relic.", fontSize = 13.sp, color = Palette.parchment)
     // Identical dice are offered once.
     game.rewards.withIndex()
         .distinctBy { (_, r) -> if (r is Reward.UpgradeDie) r.type else r }
@@ -142,10 +150,10 @@ fun ShopScreen(game: GameState, onBuy: (Int) -> Unit, onReroll: () -> Unit, onLe
                         Text(relic.description(false), fontSize = 11.sp, lineHeight = 13.sp, color = Palette.parchment)
                     }
                     Button(
-                        onClick = { onBuy(slot) }, enabled = game.gold >= GameEngine.price(id),
+                        onClick = { onBuy(slot) }, enabled = game.gold >= GameEngine.price(game, id),
                         shape = PixelShape(), contentPadding = PaddingValues(horizontal = 10.dp),
                         modifier = Modifier.semantics { contentDescription = "Buy ${relic.title}" },
-                    ) { Text("${GameEngine.price(id)}g", fontWeight = FontWeight.Black) }
+                    ) { Text("${GameEngine.price(game, id)}g", fontWeight = FontWeight.Black) }
                 }
             }
         }
@@ -180,6 +188,20 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
                 }
             }
         }
+    }
+    Text("YOUR DICE", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    game.dice.forEach { die ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Faces.of(die).forEach { side ->
+                DieFace(Die(die.id, die.type, side.value, stamp = side.stamp, upgraded = die.upgraded), 40.dp)
+            }
+        }
+    }
+    game.dice.flatMap { Faces.of(it) }.mapNotNull { it.stamp }.distinct().forEach {
+        Text(
+            "${it.name}: ${AnvilConfig.description(it)}", fontSize = 13.sp, lineHeight = 15.sp,
+            fontWeight = FontWeight.Black, color = stampColor(it),
+        )
     }
     RulesContent()
     Button(onClick = onClose, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {

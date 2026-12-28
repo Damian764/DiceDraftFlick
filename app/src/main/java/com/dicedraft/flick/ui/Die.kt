@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.model.Die
 import com.dicedraft.flick.model.DieType
+import com.dicedraft.flick.model.Work
 import com.dicedraft.flick.ui.theme.Palette
 
 private val PIPS: Map<Int, List<Pair<Int, Int>>> = mapOf(
@@ -26,7 +27,22 @@ private val PIPS: Map<Int, List<Pair<Int, Int>>> = mapOf(
     4 to listOf(0 to 0, 2 to 0, 0 to 2, 2 to 2),
     5 to listOf(0 to 0, 2 to 0, 1 to 1, 0 to 2, 2 to 2),
     6 to listOf(0 to 0, 2 to 0, 0 to 1, 2 to 1, 0 to 2, 2 to 2),
+    // Reforged faces.
+    7 to listOf(0 to 0, 2 to 0, 0 to 1, 1 to 1, 2 to 1, 0 to 2, 2 to 2),
+    8 to listOf(0 to 0, 1 to 0, 2 to 0, 0 to 1, 2 to 1, 0 to 2, 1 to 2, 2 to 2),
+    9 to listOf(0 to 0, 1 to 0, 2 to 0, 0 to 1, 1 to 1, 2 to 1, 0 to 2, 1 to 2, 2 to 2),
 )
+
+/** One colour per stamp, used on faces and in the lists that explain them. */
+fun stampColor(work: Work) = when (work) {
+    Work.REFORGE -> Color(0xFFB8B4AA)
+    Work.EMBER -> Color(0xFFFF6A1F)
+    Work.COIN -> Color(0xFFF2B51E)
+    Work.WARD -> Color(0xFF2F7FE0)
+    Work.MEND -> Color(0xFF2FA84F)
+    Work.SPARK -> Color(0xFF8A45D6)
+    Work.ECHO -> Color(0xFFE0409A)
+}
 
 private val MARKS = mapOf(
     DieType.HEAVY to "#### #### ....",
@@ -72,6 +88,12 @@ fun DieFace(die: Die, size: Dp, modifier: Modifier = Modifier, selected: Boolean
             if (die.upgraded) {
                 px(Color(0xFFF2C14E), 1, 12, 3, 3)
                 px(Color.White, 2, 13, 1, 1)
+            }
+            // A stamped face wears a coloured tab in its top corner.
+            die.stamp?.let { work ->
+                px(Color(0xFF181020), 0, 0, 7, 7)
+                px(stampColor(work), 1, 1, 5, 5)
+                px(Color.White, 2, 2, 2, 2)
             }
             PIPS[die.face]?.forEach { (x, y) -> px(Color(0xFF181020), 3 + 4 * x, 2 + 3 * y + y / 2, 2, 2) }
         }

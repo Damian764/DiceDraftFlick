@@ -48,6 +48,13 @@ private val ICONS: Map<RelicId, String> = mapOf(
     RelicId.OPENING_MOVE to "..n......... ..nrrrrrr... ..nrrrrrrrr. ..nrrrwwrrr. ..nrrrrrrr.. ..nrrrrr.... ..n......... ..n......... ..n......... ..n......... .nnn........ nnnnn.......",
     RelicId.BLOOD_PACT to ".....rr..... .....rr..... ....rrrr.... ....rrrr.... ...rrrrrr... ..rrwrrrrr.. .rrwrrrrrrr. .rrwrrrrrrr. .rrrwrrrrrr. ..rrrrrrrr.. ...rrrrrr... ............",
     RelicId.IRON_WILL to "............ ...ssssss... ..ssssssss.. .ssswwwwsss. .sskkkkkksss .ssksskkssks .sssssssssss .sssskksssss ..sssssssss. ...sk..ks... ...ss..ss... ............",
+    RelicId.TWINS to "............ .ww......ww. .ww......ww. .sw......ws. .sw......ws. ..w......w.. ..s......s.. ...r....r... ............ ............ ............ ............",
+    RelicId.GEMINI to "............ .wwww....... .wkww....... .wwww.yyyy.. .wwkw.ykyy.. .wwww.yyyy.. ......yyky.. ......yyyy.. ...pp....... ..pppp...... ...pp....... ............",
+    RelicId.MAKERS_MARK to "............ ....kkkk.... ...knnnnk... ....knnk.... ....knnk.... ..kkkkkkkk.. ..kyyyyyyk.. ..kkkkkkkk.. ............ ...yyyyyy... ....yyyy.... ............",
+    RelicId.SOUL_ANVIL to "............ .....o...... ...o.....o.. ............ .ssssssssss. ..sssssssss. ....ssss.... ....ssss.... ...ssssss... ..kkkkkkkk.. ............ ............",
+    RelicId.SECOND_NATURE to "............ ...gggggg... ..g......g.. .g....w...g. .g...www..g. .....wwww... ....w.w..... .g....w...g. .g........g. ..g......g.. ...gggggg... ............",
+    RelicId.FULL_HOUSE to ".....rr..... ....rrrr.... ...rrrrrr... ..rrrrrrrr.. .rrrrrrrrrr. ..wwwwwwww.. ..wyywwyyw.. ..wyywwyyw.. ..wwwwwwww.. ..wwwnnwww.. ..wwwnnwww.. ............",
+    RelicId.MISER to "..........w. .........ws. ........ws.. .......ws... ......ws.... ..y..ws..... ...yws...... ....yy...... ...n.y...... ..n......... .yy......... ............",
 )
 
 fun tierColor(tier: Tier) = when (tier) {

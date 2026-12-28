@@ -31,7 +31,7 @@ import com.dicedraft.flick.ui.theme.Palette
 @Composable
 fun RunEndScreen(
     game: GameState, progress: Progress, fresh: List<Unlock>,
-    onPlay: (HeroId, Int) -> Unit, onOptions: () -> Unit, onMenu: () -> Unit,
+    onPlay: (HeroId, Int) -> Unit, onOptions: () -> Unit, onMenu: () -> Unit, onKeepGoing: () -> Unit = {},
 ) {
     val audio = LocalAudio.current
     val lines = remember(game) { Score.lines(game).filter { it.points > 0 } }
@@ -111,6 +111,12 @@ fun RunEndScreen(
                 onClick = { clipboard.setText(AnnotatedString(game.seed)); copied = true },
                 shape = PixelShape(),
             ) { Text(if (copied) "SEED COPIED" else "COPY SEED ${game.seed}", fontWeight = FontWeight.Black) }
+        }
+        if (game.victory) {
+            Button(
+                onClick = onKeepGoing,
+                shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text("KEEP GOING · ENDLESS", fontSize = 18.sp, fontWeight = FontWeight.Black) }
         }
         if (game.victory && game.level < progress.maxLevel && game.daily.isEmpty()) {
             Button(

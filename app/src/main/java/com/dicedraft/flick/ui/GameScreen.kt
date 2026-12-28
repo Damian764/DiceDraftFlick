@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dicedraft.flick.GameViewModel
 import com.dicedraft.flick.Screen
+import com.dicedraft.flick.config.EnemyConfig
 import com.dicedraft.flick.config.MapConfig
 import com.dicedraft.flick.config.ZoneConfig
 import kotlinx.coroutines.delay
@@ -368,12 +369,13 @@ fun GameScreen(viewModel: GameViewModel) {
         }
 
         // Name the boss, or the zone as it opens.
-        val boss = game.enemy.id == ZoneConfig.all[game.zone].boss && !game.elite
+        val boss = game.enemy.id == ZoneConfig.of(game.zone).boss && !game.elite
         if (drafting && game.turn == 1 && (boss || game.row == 0)) {
             LaunchedEffect(game.fightIndex) { if (boss) audio?.play(Sfx.BOSS) }
             Banner(
                 if (boss) "BOSS" else "ZONE ${game.zone + 1}",
-                if (boss) game.enemy.name else ZoneConfig.all[game.zone].title,
+                if (boss) game.enemy.name + "\n" + EnemyConfig.all.getValue(game.enemy.id).rule
+                else ZoneConfig.of(game.zone).title,
                 if (boss) Palette.blood else Palette.gold,
                 game.fightIndex,
             )
@@ -396,6 +398,11 @@ fun GameScreen(viewModel: GameViewModel) {
                 onReroll = { audio?.play(Sfx.ROLL); viewModel.rerollShop() },
                 onLeave = { audio?.play(Sfx.CLICK); viewModel.leaveShop() },
             )
+            Phase.ANVIL -> AnvilScreen(
+                game,
+                onStrike = { die, side -> audio?.play(Sfx.PARRY); haptics.thud(); viewModel.strike(die, side) },
+                onBack = { audio?.play(Sfx.CLICK); viewModel.leaveAnvil() },
+            )
             Phase.EVENT -> EventOverlay(
                 game,
                 onChoose = { audio?.play(Sfx.STUN); viewModel.chooseEvent(it) },
@@ -407,6 +414,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 onPlay = { hero, level -> viewModel.newRun("", hero, level) },
                 onOptions = { viewModel.show(Screen.NEW_RUN) },
                 onMenu = toMenu,
+                onKeepGoing = viewModel::keepGoing,
             )
             else -> if (showMap) {
                 MapOverlay(

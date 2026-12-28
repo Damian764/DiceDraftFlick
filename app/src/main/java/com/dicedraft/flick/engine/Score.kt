@@ -13,6 +13,7 @@ object Score {
         add(Line("Best turn x10", s.bestTurn * 10))
         add(Line("Gold held", s.gold))
         if (s.victory) add(Line("Victory and HP left", 2000 + s.playerHp * 20))
+        if (s.endless) add(Line("Dungeon cleared", 2000))
         val base = sumOf { it.points }
         if (s.level > 0) add(Line("Level ${s.level} bonus", base * s.level / 4))
     }

@@ -8,6 +8,7 @@ import com.dicedraft.flick.model.Intent
 import com.dicedraft.flick.model.RelicId
 import com.dicedraft.flick.model.RowType
 import com.dicedraft.flick.model.Tier
+import com.dicedraft.flick.model.Work
 
 object Rules {
     const val PLAYER_HP = 35
@@ -28,7 +29,24 @@ object Rules {
     const val SHOP_REROLL_MAX = 40
 
     // Difficulty levels stack: 1 adds HP, 2 adds damage, 3 removes healing and a Flip.
-    const val MAX_LEVEL = 3
+    const val MAX_LEVEL = 8
+    const val LEVEL_PRICE_PERCENT = 125
+    const val LEVEL_BOSS_HP_PERCENT = 120
+    const val LEVEL_HP_LOSS = 6
+    const val LEVEL_SHIELD = 3
+
+    // Stamps, triggered when the face is placed in any slot.
+    const val STAMP_BURN = 3
+    const val STAMP_GOLD = 3
+    const val STAMP_SHIELD = 4
+    const val STAMP_HEAL = 3
+    const val STAMP_CHARGE = 4
+    /** Reforging sets a low face to this; a higher face gains one, up to the maximum. */
+    const val REFORGE_TO = 6
+    const val FACE_MAX = 9
+
+    // Boss rules.
+    const val SCORCH_DAMAGE = 2
     const val LEVEL_HP_PERCENT = 115
     const val LEVEL_DAMAGE_BONUS = 2
 
@@ -112,6 +130,20 @@ data class RelicDef(
     fun description(isUpgraded: Boolean) = text(value(isUpgraded))
 }
 
+object AnvilConfig {
+    fun title(work: Work) = if (work == Work.REFORGE) "REFORGE" else "${work.name} STAMP"
+
+    fun description(work: Work) = when (work) {
+        Work.REFORGE -> "Turn a low face into a ${Rules.REFORGE_TO}, or raise a high one by 1."
+        Work.EMBER -> "Placing this face adds ${Rules.STAMP_BURN} Burn."
+        Work.COIN -> "Placing this face earns ${Rules.STAMP_GOLD} gold."
+        Work.WARD -> "Placing this face gives ${Rules.STAMP_SHIELD} Shield."
+        Work.MEND -> "Placing this face heals ${Rules.STAMP_HEAL}."
+        Work.SPARK -> "Placing this face adds ${Rules.STAMP_CHARGE} Charge."
+        Work.ECHO -> "This face counts twice in its slot."
+    }
+}
+
 object RelicConfig {
     val price: Map<Tier, Int> = mapOf(Tier.COMMON to 35, Tier.RARE to 55, Tier.EPIC to 85)
     /** How often each tier is offered. */
@@ -144,6 +176,15 @@ object RelicConfig {
         RelicId.OPENING_MOVE to common("Opening Move", 8, 14) { "Attack +$it on the first turn." },
         RelicId.BLOOD_PACT to rare("Blood Pact", 4, 7) { "Attack +$it below half HP." },
         RelicId.IRON_WILL to common("Iron Will", 4, 8) { "A Guard pair adds $it Charge." },
+        RelicId.TWINS to common("Twin Fangs", 5, 9) { "Every pair also deals $it damage." },
+        RelicId.GEMINI to epic("Gemini Charm", 0, 1) {
+            "A roll with no pair: your lowest die copies another" + if (it > 0) ", with +$it." else "."
+        },
+        RelicId.MAKERS_MARK to rare("Maker's Mark", 2, 3) { "Stamped faces count +$it." },
+        RelicId.SOUL_ANVIL to common("Soul Anvil", 4, 7) { "Each placed stamped face deals $it damage." },
+        RelicId.SECOND_NATURE to common("Second Nature", 2, 3) { "A flipped die gets +$it." },
+        RelicId.FULL_HOUSE to rare("Full House", 14, 24) { "Two combos in one turn deal $it damage." },
+        RelicId.MISER to rare("Miser's Edge", 5, 9) { "Attack +1 per 25 gold held, up to +$it." },
     )
 }
 
@@ -183,6 +224,8 @@ data class EnemyDef(
     val hpPercent: Int = 100,
     /** One-line special rule shown in the path choice. */
     val trait: String = "",
+    /** A boss rule that changes how the fight has to be played. */
+    val rule: String = "",
 )
 
 object EnemyConfig {
@@ -209,6 +252,7 @@ object EnemyConfig {
             ),
             hpPercent = 100,
             trait = "Attack dice of 1-2 hurt you.",
+            rule = "Roots lock a slot you filled last turn.",
         ),
         EnemyId.JINX to EnemyDef(
             "Jinx Weaver",
@@ -232,6 +276,7 @@ object EnemyConfig {
             ),
             hpPercent = 100,
             trait = "Executes after sharpening.",
+            rule = "Every 2nd turn he takes your best die.",
         ),
         EnemyId.CUTPURSE to EnemyDef(
             "Cutpurse",
@@ -344,6 +389,7 @@ object EnemyConfig {
             ),
             hpPercent = 100,
             trait = "Its breath ignores guard and dodge.",
+            rule = "Each slot with two dice scorches you for ${Rules.SCORCH_DAMAGE}.",
         ),
     )
 }
@@ -376,6 +422,18 @@ object ZoneConfig {
             hp = 210, hpPerStep = 18, damageBonus = 14, bossHp = 620, gold = 26, bossGold = 120,
         ),
     )
+
+    /** Endless zones reuse the three themes with ever larger numbers. */
+    fun of(zone: Int): ZoneDef {
+        val theme = all[zone % all.size]
+        if (zone < all.size) return theme
+        val past = zone - all.size
+        return theme.copy(
+            title = theme.title + " " + "I".repeat(1 + (zone / all.size).coerceAtMost(3)),
+            hp = 290 + 90 * past, hpPerStep = 22 + 6 * past, damageBonus = 18 + 4 * past,
+            bossHp = 850 + 280 * past, gold = 28, bossGold = 130,
+        )
+    }
 }
 
 object MapConfig {

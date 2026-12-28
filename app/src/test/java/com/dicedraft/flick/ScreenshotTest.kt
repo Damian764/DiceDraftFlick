@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.dicedraft.flick.config.EventId
+import com.dicedraft.flick.engine.Faces
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Progress
 import com.dicedraft.flick.engine.ProgressCodec
@@ -87,6 +88,39 @@ class ScreenshotTest {
         run(700)
         compose.onRoot().captureRoboImage("build/screens/33-impact-later.png")
     }
+
+    private fun forged() = drafting().let { s ->
+        val stamps = listOf(Work.EMBER, Work.COIN, Work.ECHO, Work.WARD)
+        s.copy(
+            dice = s.dice.mapIndexed { i, d -> Faces.forge(d, 5, stamps[i % 4]).let { Faces.forge(it, 0, Work.REFORGE) } },
+        )
+    }
+
+    @Test fun anvil() = capture("34-anvil", forged().copy(phase = Phase.ANVIL, anvil = Work.SPARK))
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallAnvil() = capture("35-anvil-small", forged().copy(phase = Phase.ANVIL, anvil = Work.REFORGE))
+
+    @Test fun stampedFight() = capture("36-stamped", forged())
+
+    @Test fun anvilReward() = capture(
+        "37-anvil-reward",
+        drafting().copy(
+            phase = Phase.REWARD,
+            rewards = listOf(
+                Reward.NewDie(DieType.FROST), Reward.NewRelic(RelicId.GEMINI), Reward.NewRelic(RelicId.FULL_HOUSE),
+                Reward.Anvil(Work.ECHO),
+            ),
+        ),
+    )
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun bossRule() = capture(
+        "38-boss-rule",
+        drafting().let { it.copy(enemy = it.enemy.copy(id = EnemyId.DRAKE, name = "Ember Drake"), zone = 2, turn = 2) },
+    )
+
+    @Test fun victory() = capture("39-victory", fallen().copy(victory = true, zone = 2, playerHp = 12))
 
     /** The whole app, starting on the menu, with some history behind it. */
     private fun menu(name: String, progress: Progress = sample(), then: () -> Unit = {}) {

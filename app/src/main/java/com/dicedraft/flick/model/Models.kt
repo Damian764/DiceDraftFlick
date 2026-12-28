@@ -2,7 +2,7 @@ package com.dicedraft.flick.model
 
 import com.dicedraft.flick.config.EventId
 
-enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, PATH, SHOP, FORGE, EVENT, GAME_OVER }
+enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, PATH, SHOP, FORGE, ANVIL, EVENT, GAME_OVER }
 
 enum class SlotType(val title: String, val capacity: Int) {
     ATTACK("ATTACK", 2),
@@ -18,6 +18,7 @@ enum class Tier { COMMON, RARE, EPIC }
 enum class RelicId { LOADED_EDGE, MOMENTUM, DOUBLE_DOWN, QUICK_HAND, SPIKED_SHIELD, HEAVY_METAL,
     RIPOSTE, EMBERS, TRICKSTER, LEECH, SHIELD_BASH, ACROBAT, CAPACITOR, LUCKY_SIX,
     SNAKE_EYES, VITALITY, GOLD_TOOTH, OPENING_MOVE, BLOOD_PACT, IRON_WILL,
+    TWINS, GEMINI, MAKERS_MARK, SOUL_ANVIL, SECOND_NATURE, FULL_HOUSE, MISER,
 }
 
 enum class HeroId { KNIGHT, ROGUE, BERSERKER }
@@ -30,6 +31,12 @@ enum class Hex { NONE, LOCK_SLOT, FLIP_DIE, STEAL_DIE, CHILL }
 
 enum class Combo { PAIR, RUN }
 
+/** Work done at an anvil: [REFORGE] raises a face, the rest stamp an effect onto one. */
+enum class Work { REFORGE, EMBER, COIN, WARD, MEND, SPARK, ECHO }
+
+/** One face of a forged die. */
+data class Side(val value: Int, val stamp: Work? = null)
+
 /** [face] is what was rolled, [bonus] comes from upgrades and relics. */
 data class Die(
     val id: Int,
@@ -41,6 +48,12 @@ data class Die(
     /** Taken by a Cutpurse: unusable this turn. */
     val stolen: Boolean = false,
     val upgraded: Boolean = false,
+    /** The six faces once forged; null while the die is as it came. */
+    val sides: List<Side>? = null,
+    /** Which of [sides] is up. */
+    val side: Int = 0,
+    /** The stamp on the face that is up. */
+    val stamp: Work? = null,
 ) {
     val value: Int get() = face + bonus
 }
@@ -96,6 +109,7 @@ sealed interface Reward {
     data class NewRelic(val id: RelicId) : Reward
     data class UpgradeDie(val dieId: Int, val type: DieType) : Reward
     data class UpgradeRelic(val id: RelicId) : Reward
+    data class Anvil(val work: Work) : Reward
 }
 
 data class GameState(
@@ -143,6 +157,11 @@ data class GameState(
     val event: EventId? = null,
     /** What the chosen event option did; set until the player moves on. */
     val eventResult: String? = null,
+    /** The work waiting for a face to be picked, and the screen it came from. */
+    val anvil: Work? = null,
+    val anvilFrom: Phase = Phase.REWARD,
+    /** Playing on after the dungeon was cleared. */
+    val endless: Boolean = false,
     /** Current position on the zone's map. */
     val row: Int = 0,
     val col: Int = 0,
@@ -171,6 +190,9 @@ sealed interface Action {
     data object LeaveShop : Action
     data class ChooseEvent(val index: Int) : Action
     data object LeaveEvent : Action
+    data class Strike(val dieId: Int, val side: Int) : Action
+    data object LeaveAnvil : Action
+    data object KeepGoing : Action
 }
 
 enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED, HEAL, INTERRUPT, WIND_UP, OVERKILL }

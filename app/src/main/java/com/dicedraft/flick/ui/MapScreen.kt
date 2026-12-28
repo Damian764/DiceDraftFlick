@@ -137,7 +137,12 @@ private fun levelText(level: Int) = when (level) {
     0 -> "Normal"
     1 -> "Enemies have more HP"
     2 -> "More HP and damage"
-    else -> "Also no healing after fights, -1 Flip"
+    3 -> "Also no healing after fights, -1 Flip"
+    4 -> "Also shops charge more"
+    5 -> "Also bosses have more HP"
+    6 -> "Also you start with less HP"
+    7 -> "Also enemies raise more Shield"
+    else -> "Everything, and enemies hit harder still"
 }
 
 /** Seed of this run, and starting another one. [confirm] guards a run in progress. */
@@ -244,7 +249,7 @@ fun MapOverlay(
     var seeds by remember { mutableStateOf(false) }
     val choosing = game.phase == Phase.PATH
     Text(
-        "ZONE ${game.zone + 1}: ${ZoneConfig.all[game.zone].title}",
+        "ZONE ${game.zone + 1}: ${ZoneConfig.of(game.zone).title}",
         fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold,
     )
     Text(

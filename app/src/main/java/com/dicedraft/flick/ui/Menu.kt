@@ -29,10 +29,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dicedraft.flick.GameViewModel
 import com.dicedraft.flick.Screen
 import com.dicedraft.flick.UiState
+import com.dicedraft.flick.config.AnvilConfig
 import com.dicedraft.flick.config.DiceConfig
 import com.dicedraft.flick.config.EnemyConfig
 import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.RelicConfig
+import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.config.ZoneConfig
 import com.dicedraft.flick.engine.Daily
 import com.dicedraft.flick.feedback.Audio
@@ -59,13 +61,13 @@ fun App(viewModel: GameViewModel, audio: Audio? = null) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val settings = ui.progress.settings
     val game = ui.game
-    val boss = game.enemy.id == ZoneConfig.all[game.zone].boss && !game.elite &&
-        game.phase !in listOf(Phase.PATH, Phase.SHOP, Phase.EVENT, Phase.REWARD)
+    val boss = game.enemy.id == ZoneConfig.of(game.zone).boss && !game.elite &&
+        game.phase !in listOf(Phase.PATH, Phase.SHOP, Phase.EVENT, Phase.REWARD, Phase.ANVIL)
     val track = when {
         ui.screen != Screen.GAME -> Track.MENU
         game.phase == Phase.GAME_OVER -> null
         boss -> Track.BOSS
-        else -> listOf(Track.ZONE1, Track.ZONE2, Track.ZONE3)[game.zone]
+        else -> listOf(Track.ZONE1, Track.ZONE2, Track.ZONE3)[game.zone % 3]
     }
     SideEffect {
         audio?.soundOn = settings.sound
@@ -251,7 +253,13 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
                 Detail("Found ${progress.seenRelics.size} of ${RelicId.entries.size}")
                 RelicId.entries.forEach { RelicEntry(it, progress) }
             }
-            CodexTab.DICE -> DieType.entries.forEach { type ->
+            CodexTab.DICE -> {
+                Panel {
+                    Title("FACE STAMPS", Palette.gold)
+                    Detail("Work faces at a forge or as a fight reward.")
+                    Work.entries.forEach { Detail("${AnvilConfig.title(it)}: ${AnvilConfig.description(it)}") }
+                }
+                DieType.entries.forEach { type ->
                 Panel {
                     Title("${type.name} DIE", Palette.die(type))
                     Detail(DiceConfig.description(type, false))
@@ -259,6 +267,7 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DiceConfig.faces.getValue(type).forEachIndexed { i, face -> DieFace(Die(i, type, face), 30.dp) }
                     }
+                }
                 }
             }
             CodexTab.RULES -> Column(
@@ -279,6 +288,7 @@ private fun EnemyEntry(id: EnemyId, progress: Progress) {
             Column(Modifier.padding(start = 10.dp)) {
                 Title(if (seen) enemy.name else "???")
                 Detail(if (seen) enemy.trait else "Not met yet.")
+                if (seen && enemy.rule.isNotEmpty()) Detail("Boss rule: ${enemy.rule}")
                 if (seen) Detail("Defeated ${progress.kills[id] ?: 0}")
             }
         }
@@ -364,7 +374,7 @@ private fun Unlocks(progress: Progress) {
         }
     }
     Panel {
-        Title("Difficulty level ${progress.maxLevel} of 3 open", Palette.gold)
+        Title("Difficulty level ${progress.maxLevel} of ${Rules.MAX_LEVEL} open", Palette.gold)
         Detail("Win a run on your highest level to open the next one.")
     }
 }

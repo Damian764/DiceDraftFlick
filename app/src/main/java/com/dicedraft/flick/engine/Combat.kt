@@ -69,12 +69,14 @@ object Combat {
     fun slotPower(state: GameState, slot: SlotType): Int {
         val dice = state.diceIn(slot)
         fun power(d: Die): Int {
+            val mark = if (d.stamp != null) relic(state, RelicId.MAKERS_MARK) else 0
+            val times = if (d.stamp == Work.ECHO) 2 else 1
             val metal = if (slot == SlotType.ATTACK && d.value >= Rules.HEAVY_METAL_MIN) {
                 relic(state, RelicId.HEAVY_METAL)
             } else 0
             val bounced = slot == SlotType.ATTACK &&
                 state.enemy.id == EnemyId.GARGOYLE && d.value < Rules.STONE_SKIN_MIN
-            return if (bounced) 0 else d.value + metal
+            return if (bounced) 0 else (d.value + mark) * times + metal
         }
         val combo = combo(state, slot)
         var total = dice.sumOf(::power)
@@ -98,6 +100,7 @@ object Combat {
         if (rage > 0) bonus += (state.playerMaxHp - state.playerHp) / rage
         if (state.turn == 1) bonus += relic(state, RelicId.OPENING_MOVE)
         if (state.playerHp * 2 < state.playerMaxHp) bonus += relic(state, RelicId.BLOOD_PACT)
+        bonus += min(relic(state, RelicId.MISER), state.gold / 25)
         return bonus
     }
 
@@ -259,7 +262,38 @@ object Combat {
             gold += earned
             step(StepKind.HEAL, "+$earned GOLD", onEnemy = false)
         }
-        addCharge(slotPower(state, SlotType.CHARGE) + guardCharge + lucky)
+        // Stamps fire for their face wherever it was placed.
+        fun stamped(work: Work) = placed.count { it.stamp == work }
+        val flames = stamped(Work.EMBER) * Rules.STAMP_BURN
+        if (flames > 0) {
+            burn += flames
+            step(StepKind.ATTACK, "BURN $burn", onEnemy = true)
+        }
+        val coins = stamped(Work.COIN) * Rules.STAMP_GOLD
+        if (coins > 0) {
+            gold += coins
+            step(StepKind.HEAL, "+$coins GOLD", onEnemy = false)
+        }
+        val ward = stamped(Work.WARD) * Rules.STAMP_SHIELD
+        if (ward > 0) {
+            shield += ward
+            step(StepKind.GUARD, "+$ward SHIELD", onEnemy = false)
+        }
+        heal(stamped(Work.MEND) * Rules.STAMP_HEAL)
+        zap(placed.count { it.stamp != null } * relic(state, RelicId.SOUL_ANVIL), "ANVIL")
+        val combos = SlotType.entries.mapNotNull { combo(state, it) }
+        zap(combos.count { it == Combo.PAIR } * relic(state, RelicId.TWINS), "TWIN FANGS")
+        if (combos.size >= 2) zap(relic(state, RelicId.FULL_HOUSE), "FULL HOUSE")
+        addCharge(slotPower(state, SlotType.CHARGE) + guardCharge + lucky + stamped(Work.SPARK) * Rules.STAMP_CHARGE)
+
+        if (state.enemy.id == EnemyId.DRAKE) {
+            val full = SlotType.entries.count { state.diceIn(it).size >= 2 }
+            if (full > 0) {
+                val scorch = full * Rules.SCORCH_DAMAGE
+                hp = max(0, hp - scorch)
+                step(StepKind.THORNS, "SCORCH -$scorch", onEnemy = false)
+            }
+        }
 
         if (state.enemyStunned) {
             val strike = Rules.HEAVY_STRIKE_DAMAGE + relic(state, RelicId.CAPACITOR)

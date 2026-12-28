@@ -17,6 +17,7 @@ import com.dicedraft.flick.engine.Settings
 import com.dicedraft.flick.engine.Tracker
 import com.dicedraft.flick.engine.SaveCodec
 import com.dicedraft.flick.engine.Seeds
+import com.dicedraft.flick.engine.Faces
 import com.dicedraft.flick.model.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -560,19 +561,20 @@ class GameEngineTest {
     }
 
     private fun playBot(seed: Long): GameState {
-        var s = GameEngine.newRun(seed.toString(), HeroId.entries[(seed % 3).toInt()], (seed % 4).toInt())
-        repeat(20000) {
+        var s = GameEngine.newRun(seed.toString(), HeroId.entries[(seed % 3).toInt()], (seed % (Rules.MAX_LEVEL + 1)).toInt())
+        repeat(40000) {
             assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
             val action = when (s.phase) {
                 Phase.DRAFTING -> { s = draft(s); Action.EndTurn }
-                Phase.REWARD, Phase.FORGE -> Action.PickReward(0)
+                Phase.REWARD, Phase.FORGE -> Action.PickReward(seed.toInt() % s.rewards.size)
+                Phase.ANVIL -> weakest(s)
                 Phase.PATH -> Action.PickPath(seed.toInt() % GameEngine.choices(s).size)
                 Phase.EVENT -> if (s.eventResult != null) Action.LeaveEvent else Action.ChooseEvent(
                     EventConfig.all.getValue(s.event!!).choices.indices.first { GameEngine.canChoose(s, it) },
                 )
-                Phase.SHOP -> s.shop.indexOfFirst { it != null && GameEngine.price(it) <= s.gold }
+                Phase.SHOP -> s.shop.indexOfFirst { it != null && GameEngine.price(s, it) <= s.gold }
                     .let { if (it >= 0) Action.BuyRelic(it) else Action.LeaveShop }
-                Phase.GAME_OVER -> return s
+                Phase.GAME_OVER -> if (s.victory) Action.KeepGoing else return s
                 else -> Action.Advance
             }
             s = GameEngine.reduce(s, action).state
@@ -598,5 +600,84 @@ class GameEngineTest {
             if (score(best) <= score(s)) return s
             s = best
         }
+    }
+
+    /** Works the lowest face that the job can change. */
+    private fun weakest(s: GameState): Action {
+        val work = s.anvil!!
+        return s.dice.flatMap { die -> Faces.of(die).mapIndexed { i, side -> Triple(die.id, i, side) } }
+            .filter { Faces.canWork(it.third, work) }
+            .minByOrNull { it.third.value }
+            ?.let { Action.Strike(it.first, it.second) } ?: Action.LeaveAnvil
+    }
+
+    private fun anvil(work: Work) = drafting(1).copy(
+        phase = Phase.REWARD, rewards = listOf(Reward.Anvil(work)),
+    ).let { GameEngine.reduce(it, Action.PickReward(0)).state }
+
+    @Test fun reforgeTurnsAOneIntoASix() {
+        val at = anvil(Work.REFORGE)
+        assertEquals(Phase.ANVIL, at.phase)
+        val done = GameEngine.reduce(at, Action.Strike(0, 0)).state
+        assertEquals(Phase.PATH, done.phase)
+        assertEquals(listOf(6, 2, 3, 4, 5, 6), Faces.of(done.dice[0]).map { it.value })
+        assertEquals(done, SaveCodec.decode(SaveCodec.encode(done)))
+    }
+
+    @Test fun leavingTheAnvilKeepsTheRewards() {
+        val back = GameEngine.reduce(anvil(Work.EMBER), Action.LeaveAnvil).state
+        assertEquals(Phase.REWARD, back.phase)
+        assertEquals(listOf(Reward.Anvil(Work.EMBER)), back.rewards)
+    }
+
+    @Test fun forgedDieRollsAndFlipsItsOwnFaces() {
+        val die = Faces.forge(Die(0, DieType.STANDARD), 0, Work.ECHO)
+        assertEquals(Work.ECHO, Faces.turned(Faces.turned(die)).stamp)
+        assertEquals(6, Faces.turned(die).face)
+    }
+
+    @Test fun echoCountsTwiceAndStampsFire() {
+        val base = drafting(4, 4, intent = Intent("HIT", 0))
+        val echo = base.copy(dice = listOf(base.dice[0].copy(stamp = Work.ECHO), base.dice[1].copy(stamp = Work.COIN)))
+            .put(0, SlotType.ATTACK).put(1, SlotType.GUARD)
+        assertEquals(8, Combat.slotPower(echo, SlotType.ATTACK))
+        assertEquals(Rules.STAMP_GOLD, echo.end().gold)
+    }
+
+    @Test fun pairRelicsDealDamage() {
+        val s = drafting(3, 3, intent = Intent("HIT", 0)).with(RelicId.TWINS).both(SlotType.CHARGE).end()
+        assertEquals(95, s.enemy.hp)
+    }
+
+    @Test fun geminiMakesAPairFromNothing() {
+        repeat(40) { seed ->
+            var s = GameEngine.newRun("G$seed").with(RelicId.GEMINI)
+            while (s.phase != Phase.DRAFTING) s = GameEngine.reduce(s, Action.Advance).state
+            assertTrue(s.dice.map { it.value }.distinct().size < s.dice.size)
+        }
+    }
+
+    @Test fun drakeScorchesFullSlots() {
+        val base = drafting(2, 3, intent = Intent("HIT", 0))
+        val drake = base.copy(enemy = base.enemy.copy(id = EnemyId.DRAKE)).both(SlotType.ATTACK)
+        assertEquals(drake.playerHp - Rules.SCORCH_DAMAGE, drake.end().playerHp)
+    }
+
+    @Test fun rootsLockTheSlotFilledLastTurn() {
+        val base = drafting(2, 3, intent = Intent("HIT", 0))
+        var s = base.copy(enemy = base.enemy.copy(id = EnemyId.THORNBACK)).both(SlotType.ATTACK).end()
+        while (s.phase != Phase.DRAFTING) s = GameEngine.reduce(s, Action.Advance).state
+        val free = s.enemy.intent.interrupt > 0
+        assertEquals(if (free) null else SlotType.ATTACK, s.lockedSlot)
+    }
+
+    @Test fun clearingTheDungeonCanBePlayedOn() {
+        val won = drafting(6).copy(phase = Phase.GAME_OVER, victory = true, zone = 2, row = 9)
+        val on = GameEngine.reduce(won.copy(enemy = won.enemy.copy(id = EnemyId.DRAKE, hp = 0)), Action.KeepGoing).state
+        assertEquals(Phase.REWARD, on.phase)
+        assertTrue(on.endless)
+        val next = GameEngine.reduce(on.copy(rewards = listOf(Reward.NewRelic(RelicId.TWINS))), Action.PickReward(0)).state
+        assertEquals(3, next.zone)
+        assertTrue(next.enemy.maxHp > ZoneConfig.all[2].hp)
     }
 }

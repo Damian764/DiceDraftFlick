@@ -110,6 +110,8 @@ object Tracker {
         }
         if (after.afterResolve != Phase.GAME_OVER) return p
         val won = after.victory
+        // The win was recorded already; playing on only raises its score.
+        if (after.endless) return amend(p, after)
         return record(p, after, if (won) RunOutcome.WON else RunOutcome.DIED, now).copy(
             wins = p.wins + if (won) 1 else 0,
             unlockedLevel = if (won) {
@@ -124,7 +126,26 @@ object Tracker {
     fun abandon(progress: Progress, game: GameState, now: Long): Progress {
         val over = game.phase == Phase.GAME_OVER || game.afterResolve == Phase.GAME_OVER
         val untouched = game.zone == 0 && game.row == 0 && game.turn == 1
-        return if (over || untouched) progress else record(progress, game, RunOutcome.ABANDONED, now)
+        return when {
+            over || untouched -> progress
+            game.endless -> amend(progress, game)
+            else -> record(progress, game, RunOutcome.ABANDONED, now)
+        }
+    }
+
+    private fun amend(p: Progress, game: GameState): Progress {
+        val score = Score.of(game)
+        val index = p.history.indexOfFirst { it.seed == game.seed && it.outcome == RunOutcome.WON }
+        val history = p.history.mapIndexed { i, run ->
+            if (i != index) run
+            else run.copy(score = score, fight = game.fightIndex + 1, enemy = game.enemy.id, relics = game.relics)
+        }
+        val daily = game.daily.isNotEmpty() && game.daily == p.dailyDate
+        return p.copy(
+            history = history,
+            bestScore = maxOf(p.bestScore, score),
+            dailyScore = if (daily) maxOf(p.dailyScore, score) else p.dailyScore,
+        )
     }
 
     private fun record(p: Progress, game: GameState, outcome: RunOutcome, now: Long): Progress {
