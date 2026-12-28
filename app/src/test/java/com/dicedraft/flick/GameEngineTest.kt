@@ -1,6 +1,10 @@
 package com.dicedraft.flick
 
+import com.dicedraft.flick.config.EventConfig
+import com.dicedraft.flick.config.EventId
 import com.dicedraft.flick.config.ZoneConfig
+import com.dicedraft.flick.engine.Daily
+import com.dicedraft.flick.engine.Score
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
@@ -428,6 +432,62 @@ class GameEngineTest {
         assertEquals(Progress(), ProgressCodec.decode("garbage"))
     }
 
+    @Test fun overkillPaysGold() {
+        val s = drafting(6, 6).let { it.copy(enemy = it.enemy.copy(hp = 2)) }.both(SlotType.ATTACK).end()
+        // 10 damage past zero is 5 gold, on top of the fight's own.
+        assertEquals(ZoneConfig.all[0].gold + 5, s.gold)
+        assertEquals(2, s.damageDealt)
+        assertEquals(1, s.kills)
+    }
+
+    @Test fun scoreGrowsWithTheRun() {
+        val start = drafting(6)
+        val after = start.put(0, SlotType.ATTACK).end()
+        assertEquals(6, after.bestTurn)
+        assertTrue(Score.of(after) > Score.of(start))
+        assertTrue(Score.of(after.copy(level = 2)) > Score.of(after))
+    }
+
+    private fun event(id: EventId, gold: Int = 100) =
+        drafting(1).copy(phase = Phase.EVENT, event = id, gold = gold)
+
+    @Test fun eventsApplyOnceThenReturnToTheMap() {
+        val s = GameEngine.reduce(event(EventId.ALTAR), Action.ChooseEvent(0)).state
+        assertEquals(Rules.PLAYER_HP - 9, s.playerHp)
+        assertEquals(1, s.relics.size)
+        assertNotNull(s.eventResult)
+        assertEquals(s, GameEngine.reduce(s, Action.ChooseEvent(0)).state)
+        assertEquals(Phase.PATH, GameEngine.reduce(s, Action.LeaveEvent).state.phase)
+    }
+
+    @Test fun eventsNeverKillOrOverdraw() {
+        assertFalse(GameEngine.canChoose(event(EventId.GAMBLER, gold = 10), 0))
+        assertFalse(GameEngine.canChoose(event(EventId.ALTAR).copy(playerHp = 9), 0))
+        for (id in EventId.entries) {
+            for (i in EventConfig.all.getValue(id).choices.indices) {
+                for (seed in 1L..20L) {
+                    val s = event(id).copy(rngState = seed)
+                    if (!GameEngine.canChoose(s, i)) continue
+                    val after = GameEngine.reduce(s, Action.ChooseEvent(i)).state
+                    assertTrue(after.playerHp > 0 && after.gold >= 0 && after.playerHp <= after.playerMaxHp)
+                    assertEquals(after, SaveCodec.decode(SaveCodec.encode(after)))
+                }
+            }
+        }
+    }
+
+    @Test fun savesWithoutTalliesStillLoad() {
+        val s = GameEngine.newRun("OLD")
+        val added = listOf("kills=", "damage=", "bestTurn=", "turns=", "daily=")
+        val old = SaveCodec.encode(s).lines().filterNot { line -> added.any { line.startsWith(it) } }
+        assertEquals(s, SaveCodec.decode(old.joinToString("\n")))
+    }
+
+    @Test fun theDailyRunIsTheSameForADate() {
+        assertEquals(Daily.hero("2026-12-28"), Daily.hero("2026-12-28"))
+        assertEquals("DAY20261228", Daily.seed("2026-12-28"))
+    }
+
     @Test fun dieCanBePulledBack() {
         val s = drafting(6).put(0, SlotType.ATTACK)
         assertNull(GameEngine.reduce(s, Action.Unassign(0)).state.dice[0].slot)
@@ -507,6 +567,9 @@ class GameEngineTest {
                 Phase.DRAFTING -> { s = draft(s); Action.EndTurn }
                 Phase.REWARD, Phase.FORGE -> Action.PickReward(0)
                 Phase.PATH -> Action.PickPath(seed.toInt() % GameEngine.choices(s).size)
+                Phase.EVENT -> if (s.eventResult != null) Action.LeaveEvent else Action.ChooseEvent(
+                    EventConfig.all.getValue(s.event!!).choices.indices.first { GameEngine.canChoose(s, it) },
+                )
                 Phase.SHOP -> s.shop.indexOfFirst { it != null && GameEngine.price(it) <= s.gold }
                     .let { if (it >= 0) Action.BuyRelic(it) else Action.LeaveShop }
                 Phase.GAME_OVER -> return s

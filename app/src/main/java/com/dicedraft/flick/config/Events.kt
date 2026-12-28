@@ -1,0 +1,94 @@
+package com.dicedraft.flick.config
+
+/** What one choice does. Costs are negative numbers. */
+data class Effect(
+    val hp: Int = 0,
+    val maxHp: Int = 0,
+    val gold: Int = 0,
+    val flips: Int = 0,
+    /** A random relic; [rare] skips the common ones. */
+    val relic: Boolean = false,
+    val rare: Boolean = false,
+    val upgradeDie: Boolean = false,
+    val upgradeRelic: Boolean = false,
+    val newDie: Boolean = false,
+)
+
+/** [chance] under 100 makes it a gamble: [win] happens or [lose] does. */
+data class EventChoice(
+    val label: String,
+    val detail: String,
+    val win: Effect,
+    val lose: Effect = Effect(),
+    val chance: Int = 100,
+)
+
+data class EventDef(val title: String, val text: String, val choices: List<EventChoice>)
+
+enum class EventId { ALTAR, SMITH, GAMBLER, SPRING, CHEST, COLLECTOR, SLEEPER, DUMMY }
+
+object EventConfig {
+    private val leave = EventChoice("Walk on", "Nothing happens.", Effect())
+
+    val all: Map<EventId, EventDef> = mapOf(
+        EventId.ALTAR to EventDef(
+            "Blood Altar", "The stone is still warm. It wants something from you.",
+            listOf(
+                EventChoice("Bleed on it", "Lose 9 HP. Gain a rare relic.", Effect(hp = -9, relic = true, rare = true)),
+                leave,
+            ),
+        ),
+        EventId.SMITH to EventDef(
+            "Wandering Smith", "A dwarf with a portable anvil and no patience.",
+            listOf(
+                EventChoice("Sharpen a die", "Pay 30 gold.", Effect(gold = -30, upgradeDie = true)),
+                EventChoice("Temper a relic", "Pay 30 gold.", Effect(gold = -30, upgradeRelic = true)),
+                leave,
+            ),
+        ),
+        EventId.GAMBLER to EventDef(
+            "The Gambler", "\"One throw. Double or nothing, more or less.\"",
+            listOf(
+                EventChoice("Bet 25 gold", "50%: win 60. 50%: lose the bet.", Effect(gold = 35), Effect(gold = -25), 50),
+                EventChoice("Bet your blood", "50%: a relic. 50%: lose 12 HP.", Effect(relic = true), Effect(hp = -12), 50),
+                leave,
+            ),
+        ),
+        EventId.SPRING to EventDef(
+            "Glowing Spring", "Clear water in a place that has none.",
+            listOf(
+                EventChoice("Drink", "Heal 14 HP.", Effect(hp = 14)),
+                EventChoice("Bathe", "+5 max HP.", Effect(maxHp = 5)),
+            ),
+        ),
+        EventId.CHEST to EventDef(
+            "Cursed Chest", "It breathes, very slowly.",
+            listOf(
+                EventChoice("Force it open", "A relic, but -5 max HP.", Effect(maxHp = -5, relic = true)),
+                EventChoice("Shake it", "Take 20 loose coins.", Effect(gold = 20)),
+            ),
+        ),
+        EventId.COLLECTOR to EventDef(
+            "Dice Collector", "Her coat rattles when she moves.",
+            listOf(
+                EventChoice("Trade a finger bone", "-6 max HP. Get a special die.", Effect(maxHp = -6, newDie = true)),
+                EventChoice("Buy from the coat", "Pay 40 gold for a special die.", Effect(gold = -40, newDie = true)),
+                leave,
+            ),
+        ),
+        EventId.SLEEPER to EventDef(
+            "Sleeping Ogre", "He is lying on a very full sack.",
+            listOf(
+                EventChoice("Cut the sack", "70%: 45 gold. 30%: lose 14 HP.", Effect(gold = 45), Effect(hp = -14), 70),
+                leave,
+            ),
+        ),
+        EventId.DUMMY to EventDef(
+            "Old Training Yard", "A splintered dummy and a rack of blunt blades.",
+            listOf(
+                EventChoice("Train hard", "Lose 7 HP. +1 Flip in every fight.", Effect(hp = -7, flips = 1)),
+                EventChoice("Rest instead", "Heal 8 HP.", Effect(hp = 8)),
+            ),
+        ),
+    )
+}

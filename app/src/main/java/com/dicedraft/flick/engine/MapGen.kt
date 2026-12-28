@@ -44,6 +44,7 @@ object MapGen {
                 roll < elite -> if (row > 1) NodeKind.ELITE else NodeKind.FIGHT
                 roll < treasure -> NodeKind.TREASURE
                 roll < treasure + MapConfig.SHOP_PERCENT -> NodeKind.SHOP
+                roll < treasure + MapConfig.SHOP_PERCENT + MapConfig.EVENT_PERCENT -> NodeKind.EVENT
                 else -> NodeKind.FIGHT
             }
         }

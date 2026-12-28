@@ -19,6 +19,8 @@ data class RunRecord(
     val fight: Int,
     val enemy: EnemyId,
     val relics: Set<RelicId>,
+    val score: Int = 0,
+    val daily: String = "",
 )
 
 data class Settings(
@@ -26,6 +28,7 @@ data class Settings(
     val haptics: Boolean = true,
     val shake: Boolean = true,
     val fast: Boolean = false,
+    val music: Boolean = true,
     /** Opens all heroes, relics and levels, for testing. */
     val unlockAll: Boolean = false,
 )
@@ -44,6 +47,11 @@ data class Progress(
     val bestFight: Int = 0,
     /** 1-based. */
     val bestZone: Int = 0,
+    val bestScore: Int = 0,
+    val bestTurn: Int = 0,
+    /** Date and score of the best attempt at the latest daily run played. */
+    val dailyDate: String = "",
+    val dailyScore: Int = 0,
     /** Newest first. */
     val history: List<RunRecord> = emptyList(),
     val settings: Settings = Settings(),
@@ -92,6 +100,7 @@ object Tracker {
             parries = progress.parries + steps.count { it.kind == StepKind.PARRY },
             dodges = progress.dodges + steps.count { it.kind == StepKind.DODGE },
             heavyStrikes = progress.heavyStrikes + steps.count { it.kind == StepKind.HEAVY_STRIKE },
+            bestTurn = maxOf(progress.bestTurn, after.bestTurn),
         )
         // Only an end of turn can end a fight or a run.
         if (before.phase != Phase.DRAFTING || after.phase != Phase.RESOLVING) return p
@@ -119,10 +128,20 @@ object Tracker {
     }
 
     private fun record(p: Progress, game: GameState, outcome: RunOutcome, now: Long): Progress {
+        val score = Score.of(game)
         val run = RunRecord(
             now, game.seed, game.hero, game.level, outcome, game.fightIndex + 1, game.enemy.id, game.relics,
+            score, game.daily,
         )
-        return p.copy(runs = p.runs + 1, history = (listOf(run) + p.history).take(HISTORY_LIMIT))
+        val daily = game.daily.isNotEmpty() && (game.daily != p.dailyDate || score > p.dailyScore)
+        return p.copy(
+            runs = p.runs + 1,
+            history = (listOf(run) + p.history).take(HISTORY_LIMIT),
+            // Walking away from a run sets no record.
+            bestScore = if (outcome == RunOutcome.ABANDONED) p.bestScore else maxOf(p.bestScore, score),
+            dailyDate = if (daily) game.daily else p.dailyDate,
+            dailyScore = if (daily) score else p.dailyScore,
+        )
     }
 }
 
@@ -145,12 +164,13 @@ object ProgressCodec {
                     "run$i",
                     listOf(
                         r.endedAt, r.seed, r.hero, r.level, r.outcome, r.fight, r.enemy,
-                        r.relics.joinToString(","),
+                        r.relics.joinToString(","), r.score, r.daily,
                     ).joinToString("|"),
                 )
             }
             put("sound", settings.sound); put("haptics", settings.haptics); put("shake", settings.shake)
-            put("fast", settings.fast); put("unlockAll", settings.unlockAll)
+            put("fast", settings.fast); put("music", settings.music)
+            put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll)
         }
         return StringWriter().also { p.store(it, null) }.toString()
     }
@@ -167,6 +187,7 @@ object ProgressCodec {
                     f[0].toLong(), f[1], HeroId.valueOf(f[2]), f[3].toInt(), RunOutcome.valueOf(f[4]),
                     f[5].toInt(), EnemyId.valueOf(f[6]),
                     f[7].split(',').mapNotNull { named<RelicId>(it) }.toSet(),
+                    f.getOrNull(8)?.toInt() ?: 0, f.getOrNull(9).orEmpty(),
                 )
             }.getOrNull()
         }
@@ -180,10 +201,12 @@ object ProgressCodec {
             seenEnemies = list("seenEnemies").mapNotNull { named<EnemyId>(it) }.toSet(),
             seenRelics = list("seenRelics").mapNotNull { named<RelicId>(it) }.toSet(),
             parries = int("parries"), dodges = int("dodges"), heavyStrikes = int("heavy"),
+            bestScore = int("bestScore"), bestTurn = int("bestTurn"),
+            dailyDate = p.getProperty("dailyDate").orEmpty(), dailyScore = int("dailyScore"),
             bestFight = int("best"), bestZone = int("bestZone"), history = history,
             settings = Settings(
                 sound = bool("sound", defaults.sound), haptics = bool("haptics", defaults.haptics),
-                shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast),
+                shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast), music = bool("music", defaults.music),
                 unlockAll = bool("unlockAll", defaults.unlockAll),
             ),
         )

@@ -21,6 +21,9 @@ data class Outcome(
     val flips: Int,
     val burn: Int,
     val gold: Int,
+    /** HP the enemy lost to you this turn. */
+    val dealt: Int,
+    val overkill: Int,
 )
 
 /** What the current draft would do, assuming any dodge fails. Used by the live preview. */
@@ -143,6 +146,8 @@ object Combat {
         var flips = state.flips
         var burn = state.enemy.burn
         var gold = 0
+        var dealt = 0
+        var overkill = 0
         fun has(relic: RelicId) = relic in state.relics
         val steps = mutableListOf<ResolveStep>()
 
@@ -150,10 +155,18 @@ object Combat {
             steps += ResolveStep(kind, text, onEnemy, hp, shield, enemyHp, enemyShield, charge)
         }
 
+        /** All damage to the enemy goes through here, so it can be tallied. */
+        fun damage(amount: Int) {
+            val taken = min(amount, enemyHp)
+            dealt += taken
+            overkill += amount - taken
+            enemyHp -= taken
+        }
+
         fun hitEnemy(amount: Int) {
             val blocked = min(enemyShield, amount)
             enemyShield -= blocked
-            enemyHp = max(0, enemyHp - (amount - blocked))
+            damage(amount - blocked)
         }
 
         fun heal(amount: Int) {
@@ -179,7 +192,7 @@ object Combat {
         /** Relic damage: ignores shield. */
         fun zap(amount: Int, text: String) {
             if (amount <= 0 || enemyHp <= 0) return
-            enemyHp = max(0, enemyHp - amount)
+            damage(amount)
             step(StepKind.ATTACK, "$text -$amount", onEnemy = true)
         }
 
@@ -189,7 +202,7 @@ object Combat {
             val before = enemyHp
             // A pair in Attack goes straight through shield.
             if (combo(state, SlotType.ATTACK) == Combo.PAIR) {
-                enemyHp = max(0, enemyHp - attack)
+                damage(attack)
                 step(StepKind.ATTACK, "PIERCE -$attack", onEnemy = true)
             } else {
                 hitEnemy(attack)
@@ -274,7 +287,7 @@ object Combat {
                     val percent = if (has(RelicId.SPIKED_SHIELD)) relic(state, RelicId.SPIKED_SHIELD) else 50
                     val reflect = incoming * percent / 100
                     // Reflected damage goes through shield.
-                    enemyHp = max(0, enemyHp - reflect)
+                    damage(reflect)
                     step(StepKind.PARRY, "PARRY! -$reflect", onEnemy = true)
                     addCharge(relic(state, RelicId.RIPOSTE))
                 }
@@ -298,8 +311,14 @@ object Combat {
 
         if (hp > 0) zap(burn, "BURN")
 
+        val bounty = min(overkill / Rules.OVERKILL_PER_GOLD, Rules.OVERKILL_GOLD_MAX)
+        if (enemyHp == 0 && hp > 0 && bounty > 0) {
+            gold += bounty
+            step(StepKind.OVERKILL, "OVERKILL +$bounty GOLD", onEnemy = true)
+        }
+
         shield = min(shield, relic(state, RelicId.MOMENTUM))
-        return Outcome(steps, hp, shield, enemyHp, enemyShield, charge, ready, interrupted, flips, burn, gold)
+        return Outcome(steps, hp, shield, enemyHp, enemyShield, charge, ready, interrupted, flips, burn, gold, dealt, overkill)
     }
 
     fun preview(state: GameState): Preview {

@@ -15,13 +15,14 @@ object GameEngine {
 
     fun newRun(
         seed: String, hero: HeroId = HeroId.KNIGHT, level: Int = 0, lockedRelics: Set<RelicId> = emptySet(),
+        daily: String = "",
     ): GameState {
         val hp = HeroConfig.all.getValue(hero).hp
         val dice = List(Rules.STARTING_DICE) { Die(it, DieType.STANDARD) }
         val placeholder = EnemyState(EnemyId.GOBLIN, "", 1, 1, 0, Intent("", 0))
         val blank = GameState(
             rngState = 0, seed = seed, phase = Phase.TELEGRAPH, fightIndex = 0, turn = 1, gold = 0,
-            playerHp = hp, playerMaxHp = hp, hero = hero, level = level, lockedRelics = lockedRelics, playerShield = 0,
+            playerHp = hp, playerMaxHp = hp, hero = hero, level = level, lockedRelics = lockedRelics, daily = daily, playerShield = 0,
             charge = 0, heavyStrikeReady = false, enemyStunned = false, enemy = placeholder,
             dice = dice, relics = emptySet(), turnRerolls = 0, combatRerolls = 0, lockedSlot = null,
         )
@@ -39,6 +40,12 @@ object GameEngine {
         is Action.PickPath -> Transition(pickPath(state, action.index))
         is Action.BuyRelic -> Transition(buy(state, action.slot))
         Action.RerollShop -> Transition(rerollShop(state))
+        is Action.ChooseEvent -> Transition(chooseEvent(state, action.index))
+        Action.LeaveEvent -> Transition(
+            if (state.phase == Phase.EVENT && state.eventResult != null) {
+                state.copy(phase = Phase.PATH, event = null, eventResult = null)
+            } else state,
+        )
         Action.LeaveShop -> Transition(if (state.phase == Phase.SHOP) state.copy(phase = Phase.PATH, shop = emptyList()) else state)
     }
 
@@ -215,6 +222,10 @@ object GameEngine {
             heavyStrikeReady = o.heavyStrikeReady,
             flips = o.flips,
             gold = state.gold + o.gold,
+            damageDealt = state.damageDealt + o.dealt,
+            bestTurn = maxOf(state.bestTurn, o.dealt),
+            turnsPlayed = state.turnsPlayed + 1,
+            kills = state.kills + if (o.enemyHp <= 0 && o.playerHp > 0) 1 else 0,
             enemy = state.enemy.copy(
                 burn = o.burn,
                 hp = o.enemyHp,
@@ -362,6 +373,66 @@ object GameEngine {
         return map[state.row][state.col].next.map { next[it] }
     }
 
+    /** Whether this option can be paid for and would do something. */
+    fun canChoose(state: GameState, index: Int): Boolean {
+        val choice = state.event?.let { EventConfig.all.getValue(it).choices.getOrNull(index) } ?: return false
+        if (state.phase != Phase.EVENT || state.eventResult != null) return false
+        // The worst outcome must be survivable and affordable.
+        return listOf(choice.win, choice.lose).all { e ->
+            state.gold + e.gold >= 0 && state.playerHp + e.hp > 0 && state.playerMaxHp + e.maxHp > 0 &&
+                (!e.relic || relicPool(state).isNotEmpty()) &&
+                (!e.upgradeDie || upgradeableDice(state).isNotEmpty()) &&
+                (!e.upgradeRelic || upgradeableRelics(state).isNotEmpty()) &&
+                (!e.newDie || state.dice.any { it.type == DieType.STANDARD })
+        }
+    }
+
+    private fun chooseEvent(state: GameState, index: Int): GameState {
+        if (!canChoose(state, index)) return state
+        val choice = EventConfig.all.getValue(state.event!!).choices[index]
+        val rng = Rng(state.rngState)
+        val won = choice.chance >= 100 || rng.nextInt(100) < choice.chance
+        val e = if (won) choice.win else choice.lose
+        val gains = mutableListOf<String>()
+        fun signed(n: Int) = if (n > 0) "+$n" else "$n"
+        val maxHp = state.playerMaxHp + e.maxHp
+        var next = state.copy(
+            gold = state.gold + e.gold,
+            playerMaxHp = maxHp,
+            playerHp = (state.playerHp + e.hp + maxOf(0, e.maxHp)).coerceIn(1, maxHp),
+            flipBonus = state.flipBonus + e.flips,
+        )
+        if (e.gold != 0) gains += "${signed(e.gold)} gold"
+        if (e.hp != 0) gains += "${signed(e.hp)} HP"
+        if (e.maxHp != 0) gains += "${signed(e.maxHp)} max HP"
+        if (e.flips != 0) gains += "+${e.flips} Flip per fight"
+        if (e.relic) {
+            val pool = relicPool(next)
+            val better = pool.filter { RelicConfig.all.getValue(it).tier != Tier.COMMON }
+            val id = draw(rng, if (e.rare && better.isNotEmpty()) better else pool, 1).single()
+            next = gain(next, id)
+            gains += RelicConfig.all.getValue(id).title
+        }
+        if (e.upgradeDie) {
+            val die = rng.pick(upgradeableDice(next))
+            next = apply(next, upgrade(die))
+            gains += "${die.type.name.lowercase()} die upgraded"
+        }
+        if (e.upgradeRelic) {
+            val id = rng.pick(upgradeableRelics(next))
+            next = upgradeRelic(next, id)
+            gains += "${RelicConfig.all.getValue(id).title} upgraded"
+        }
+        if (e.newDie) {
+            val type = rng.pick(DieType.entries - DieType.STANDARD)
+            next = apply(next, Reward.NewDie(type))
+            gains += "${type.name.lowercase()} die"
+        }
+        val verdict = if (choice.chance >= 100) "" else if (won) "Luck holds. " else "Bad throw. "
+        val summary = verdict + gains.joinToString(", ").ifEmpty { "You move on." }
+        return next.copy(eventResult = summary, rngState = rng.state)
+    }
+
     fun price(id: RelicId): Int = RelicConfig.price.getValue(RelicConfig.all.getValue(id).tier)
 
     fun rerollCost(state: GameState): Int = min(
@@ -416,6 +487,11 @@ object GameEngine {
                     phase = Phase.SHOP, shopRerolls = 0, rngState = rng.state,
                     shop = List(Rules.SHOP_SLOTS) { stock.getOrNull(it) },
                 )
+            }
+            NodeKind.EVENT -> {
+                val rng = Rng(Seeds.mix(state.seed, place(state, node.row), node.col, -3))
+                val event = rng.pick(EventId.entries)
+                moved.copy(phase = Phase.EVENT, event = event, eventResult = null, rngState = rng.state)
             }
             NodeKind.FORGE -> {
                 val options = upgradeableDice(state).map(::upgrade) +

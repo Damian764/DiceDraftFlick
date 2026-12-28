@@ -1,6 +1,8 @@
 package com.dicedraft.flick.model
 
-enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, PATH, SHOP, FORGE, GAME_OVER }
+import com.dicedraft.flick.config.EventId
+
+enum class Phase { TELEGRAPH, ROLLING, DRAFTING, RESOLVING, NEXT_TURN, REWARD, PATH, SHOP, FORGE, EVENT, GAME_OVER }
 
 enum class SlotType(val title: String, val capacity: Int) {
     ATTACK("ATTACK", 2),
@@ -73,7 +75,7 @@ data class EnemyState(
 )
 
 enum class NodeKind {
-    FIGHT, ELITE, BOSS, REST, TRAIN, SHOP, TREASURE, FORGE;
+    FIGHT, ELITE, BOSS, REST, TRAIN, SHOP, TREASURE, FORGE, EVENT;
 
     val isFight: Boolean get() = this == FIGHT || this == ELITE || this == BOSS
 }
@@ -131,6 +133,16 @@ data class GameState(
     val shop: List<RelicId?> = emptyList(),
     val shopRerolls: Int = 0,
     val zone: Int = 0,
+    // Run tallies, for the score.
+    val kills: Int = 0,
+    val damageDealt: Int = 0,
+    val bestTurn: Int = 0,
+    val turnsPlayed: Int = 0,
+    /** Date of a daily run, or empty. */
+    val daily: String = "",
+    val event: EventId? = null,
+    /** What the chosen event option did; set until the player moves on. */
+    val eventResult: String? = null,
     /** Current position on the zone's map. */
     val row: Int = 0,
     val col: Int = 0,
@@ -157,9 +169,11 @@ sealed interface Action {
     data class BuyRelic(val slot: Int) : Action
     data object RerollShop : Action
     data object LeaveShop : Action
+    data class ChooseEvent(val index: Int) : Action
+    data object LeaveEvent : Action
 }
 
-enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED, HEAL, INTERRUPT, WIND_UP }
+enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED, HEAL, INTERRUPT, WIND_UP, OVERKILL }
 
 /** One beat of the resolve animation, with the values to show after it. */
 data class ResolveStep(

@@ -1,5 +1,6 @@
 package com.dicedraft.flick.engine
 
+import com.dicedraft.flick.config.EventId
 import com.dicedraft.flick.model.*
 import java.io.StringReader
 import java.io.StringWriter
@@ -25,7 +26,9 @@ object SaveCodec {
         put("unblockable", s.enemy.intent.unblockable); put("undodgeable", s.enemy.intent.undodgeable)
         put("interrupt", s.enemy.intent.interrupt); put("pattern", s.enemy.patternStep); put("flips", s.flips)
         put("heal", s.enemy.intent.heal); put("elite", s.elite); put("flipBonus", s.flipBonus)
-        put("zone", s.zone); put("upgradedRelics", s.upgradedRelics.joinToString(",")); put("shopRerolls", s.shopRerolls)
+        put("zone", s.zone); put("kills", s.kills); put("damage", s.damageDealt); put("bestTurn", s.bestTurn)
+        put("turns", s.turnsPlayed); put("daily", s.daily); put("event", s.event); put("eventResult", s.eventResult)
+        put("upgradedRelics", s.upgradedRelics.joinToString(",")); put("shopRerolls", s.shopRerolls)
         put("shop", s.shop.joinToString(",") { it?.name ?: "-" }); put("hero", s.hero); put("level", s.level); put("burn", s.enemy.burn); put("seed", s.seed); put("row", s.row); put("col", s.col)
         put("dice", s.dice.joinToString(";") {
             "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen},${it.upgraded}"
@@ -87,6 +90,14 @@ object SaveCodec {
             shop = list("shop", ',').map { if (it == "-") null else RelicId.valueOf(it) },
             shopRerolls = int("shopRerolls"),
             zone = int("zone"),
+            // Added in 0.12; older saves start these at zero.
+            kills = p.getProperty("kills")?.toInt() ?: 0,
+            damageDealt = p.getProperty("damage")?.toInt() ?: 0,
+            bestTurn = p.getProperty("bestTurn")?.toInt() ?: 0,
+            turnsPlayed = p.getProperty("turns")?.toInt() ?: 0,
+            daily = p.getProperty("daily").orEmpty(),
+            event = p.getProperty("event")?.let { EventId.valueOf(it) },
+            eventResult = p.getProperty("eventResult"),
             combatRerolls = int("combatRerolls"),
             flips = int("flips"),
             elite = str("elite").toBoolean(),

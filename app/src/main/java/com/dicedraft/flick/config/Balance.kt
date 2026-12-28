@@ -17,6 +17,9 @@ object Rules {
     const val REST_HEAL = 14
     const val TREASURE_GOLD = 30
     const val TREASURE_HEAL = 6
+    /** Damage past zero on the killing blow turns into gold. */
+    const val OVERKILL_PER_GOLD = 2
+    const val OVERKILL_GOLD_MAX = 15
 
     // Shop.
     const val SHOP_SLOTS = 5
@@ -384,5 +387,6 @@ object MapConfig {
 
     const val ELITE_PERCENT = 30
     const val TREASURE_PERCENT = 15
-    const val SHOP_PERCENT = 10
+    const val SHOP_PERCENT = 8
+    const val EVENT_PERCENT = 18
 }
