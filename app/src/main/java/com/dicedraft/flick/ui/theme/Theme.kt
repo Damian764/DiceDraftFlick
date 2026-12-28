@@ -53,7 +53,7 @@ object Palette {
     }
 }
 
-private val PixelFont = FontFamily(Font(R.font.jersey10, FontWeight.Normal))
+val PixelFont = FontFamily(Font(R.font.jersey10, FontWeight.Normal))
 
 /** Jersey 10 is narrow and small for its size, so all text is scaled up. */
 private const val TEXT_SCALE = 1.2f

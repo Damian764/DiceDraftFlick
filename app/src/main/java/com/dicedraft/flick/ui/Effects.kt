@@ -17,12 +17,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.feedback.Audio
 import com.dicedraft.flick.ui.theme.Palette
+import com.dicedraft.flick.ui.theme.PixelFont
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -97,6 +99,8 @@ class Particles {
 /** Heavy pixel lettering with a hard drop shadow, readable over anything. */
 fun loud(sizeSp: Int, color: Color) = TextStyle(
     color = color,
+    fontFamily = PixelFont,
+    fontSynthesis = FontSynthesis.None,
     fontSize = sizeSp.sp,
     lineHeight = (sizeSp + 2).sp,
     fontWeight = FontWeight.Black,

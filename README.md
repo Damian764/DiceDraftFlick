@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 54 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 60 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -18,9 +18,9 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
     config/    all balance tables (Rules, DiceConfig, RelicConfig, EnemyConfig)
     engine/    deterministic reducer, combat maths, seeded RNG, save codec
     data/      atomic save file in filesDir
-    feedback/  haptics and ToneGenerator sound hooks
+    feedback/  sound effects, music and haptics
     ui/        Compose screens, drag/flick, pixel art
-    tools/     sprites.py redraws the sprites (needs Pillow)
+    tools/     sprites.py redraws the sprites (needs Pillow); sounds.py synthesises the audio
 
 ## Rules where the brief left room
 - Attack, Guard and Charge hold 2 dice; Evade holds 2.
@@ -67,7 +67,15 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 - The app opens on a menu: Continue, New run, Codex, Unlocks, History, Settings.
 - Unlocks: Rogue (beat the first zone boss), Berserker (15 kills) and six relics. Levels open by winning.
 - Android back, or the three-bar button in a fight, returns to the menu; the run is saved.
-- Settings: sound, vibration, screen shake, fast animations, unlock everything, reset progress.
+- Settings: sound effects, music, vibration, screen shake, fast animations, unlock everything, reset progress.
+
+## Juice, events, score (0.12)
+- Original synthesised chiptune: effects whose pitch climbs along a turn, music for the menu, each zone and bosses.
+- Hitstop, shake scaled to the hit, sparks, death bursts, boss and zone banners, low-HP warning.
+- "?" map nodes: eight events with a choice, some of them a gamble.
+- Overkill pays gold. Every run gets a score, with a record to beat.
+- Daily run: one map and hero per calendar day.
+- Run-end screen with one-tap replay; three tips on the very first run.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.
