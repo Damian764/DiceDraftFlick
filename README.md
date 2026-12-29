@@ -90,6 +90,18 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 - He comments on the run and remembers how the last one ended. Can be muted in Settings.
 - A Charge stun can no longer follow straight after another.
 
+## Balance by simulation (0.15)
+
+`tools/sim/run.sh <games> out.tsv` compiles the real engine with a bot and plays whole runs;
+`python3 tools/sim/report.py out.tsv` shows win rates and what each pick is worth. Choices are
+randomised, so "took it" against "was offered it and passed" works as an A/B test. The bot is
+a fair player, not a great one: relics that need long-term planning (Embers) read lower than
+they play.
+
+0.15 changes from it: Rogue buffed; Frost cuts half its value; Vampire has lower faces; Double
+Down is a flat bonus; weaker relics, dice and stamps raised; Reforge makes an 8; the bone die
+bites for 2 per skull; bosses have a little more HP.
+
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.
 The Charge meter holds 20 and you heal 6 between fights.

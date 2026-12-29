@@ -36,18 +36,18 @@ object Rules {
     const val LEVEL_SHIELD = 3
 
     // Stamps, triggered when the face is placed in any slot.
-    const val STAMP_BURN = 3
-    const val STAMP_GOLD = 3
+    const val STAMP_BURN = 4
+    const val STAMP_GOLD = 4
     const val STAMP_SHIELD = 4
     const val STAMP_HEAL = 3
-    const val STAMP_CHARGE = 4
+    const val STAMP_CHARGE = 5
     /** Reforging sets a low face to this; a higher face gains one, up to the maximum. */
-    const val REFORGE_TO = 6
+    const val REFORGE_TO = 8
     const val FACE_MAX = 9
 
     // Knucklebones' die.
     const val HUNGER_MAX = 5
-    const val BITE_PER_SKULL = 3
+    const val BITE_PER_SKULL = 2
     const val BONES_PER_TURN = 3
 
     // Boss rules.
@@ -104,14 +104,14 @@ object DiceConfig {
     /** An upgraded die also counts +1. */
     val all: Map<DieType, DieDef> = mapOf(
         DieType.STANDARD to DieDef(d6) { "A plain die." },
-        DieType.HEAVY to DieDef(listOf(2, 2, 4, 4, 6, 6)) { "Only even faces." },
-        DieType.SWINGY to DieDef(listOf(1, 1, 1, 5, 5, 6)) { "Very low or very high." },
-        DieType.FROST to DieDef(d6) { "In any slot, cuts the enemy hit by its value." },
-        DieType.EMBER to DieDef(d6, 2, 3) { "In Attack, adds $it Burn." },
-        DieType.VAMPIRE to DieDef(d6, 2, 4) { "In Attack, heals $it." },
-        DieType.STONE to DieDef(listOf(3, 3, 3, 4, 4, 4), 3, 5) { "In Guard, +$it extra Shield." },
-        DieType.GALE to DieDef(d6, 15, 25) { "In Evade, +$it% dodge." },
-        DieType.SPARK to DieDef(d6, 3, 5) { "In Charge, +$it extra Charge." },
+        DieType.HEAVY to DieDef(listOf(2, 4, 4, 4, 6, 6)) { "Only even faces." },
+        DieType.SWINGY to DieDef(listOf(1, 1, 1, 6, 6, 6)) { "Very low or very high." },
+        DieType.FROST to DieDef(d6) { "In any slot, cuts the enemy hit by half its value." },
+        DieType.EMBER to DieDef(d6, 3, 4) { "In Attack, adds $it Burn." },
+        DieType.VAMPIRE to DieDef(listOf(1, 2, 2, 3, 4, 5), 2, 3) { "In Attack, heals $it." },
+        DieType.STONE to DieDef(listOf(3, 3, 3, 4, 4, 4), 4, 6) { "In Guard, +$it extra Shield." },
+        DieType.GALE to DieDef(d6, 20, 30) { "In Evade, +$it% dodge." },
+        DieType.SPARK to DieDef(d6, 4, 6) { "In Charge, +$it extra Charge." },
         DieType.GILDED to DieDef(d6, 2, 4) { "In any slot, earns $it gold." },
         DieType.PRISM to DieDef(d6) { "Makes a pair with any die beside it." },
         DieType.BONE to DieDef(d6) { "Knucklebones' gift. Gone at the end of the turn." },
@@ -160,34 +160,34 @@ object RelicConfig {
     private fun epic(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.EPIC, value, up, text)
 
     val all: Map<RelicId, RelicDef> = mapOf(
-        RelicId.LOADED_EDGE to common("Loaded Edge", 1, 2) { "Your lowest die gets +$it each roll." },
+        RelicId.LOADED_EDGE to common("Loaded Edge", 2, 3) { "Your lowest die gets +$it each roll." },
         RelicId.MOMENTUM to common("Momentum", 5, 10) { "Unused Shield carries over (max $it)." },
-        RelicId.DOUBLE_DOWN to epic("Double Down", 0, 4) {
-            "A pair in one slot triggers twice" + if (it > 0) ", +$it." else "."
+        RelicId.DOUBLE_DOWN to epic("Double Down", 3, 6) {
+            "A pair in one slot gets +$it."
         },
         RelicId.QUICK_HAND to rare("Quick Hand", 1, 2) { "+$it Reroll per combat." },
-        RelicId.SPIKED_SHIELD to rare("Spiked Shield", 100, 160) { "Parry reflects $it% instead of 50%." },
+        RelicId.SPIKED_SHIELD to rare("Spiked Shield", 130, 200) { "Parry reflects $it% instead of 50%." },
         RelicId.HEAVY_METAL to rare("Heavy Metal", 2, 4) { "Attack dice of 5+ deal +$it." },
-        RelicId.RIPOSTE to common("Riposte", 5, 9) { "A Parry adds $it Charge." },
+        RelicId.RIPOSTE to common("Riposte", 8, 12) { "A Parry adds $it Charge." },
         RelicId.EMBERS to rare("Embers", 3, 5) { "An Attack pair sets $it Burn, which stacks." },
-        RelicId.TRICKSTER to common("Trickster", 3, 6) { "Each Flip deals $it damage." },
+        RelicId.TRICKSTER to common("Trickster", 5, 8) { "Each Flip deals $it damage." },
         RelicId.LEECH to common("Leech Blade", 3, 6) { "An Attack run heals $it." },
         RelicId.SHIELD_BASH to epic("Shield Bash", 50, 100) { "Guard also deals $it% of its total as damage." },
-        RelicId.ACROBAT to common("Acrobat", 8, 14) { "A successful dodge deals $it damage." },
+        RelicId.ACROBAT to common("Acrobat", 12, 18) { "A successful dodge deals $it damage." },
         RelicId.CAPACITOR to common("Capacitor", 10, 18) { "Heavy Strike deals +$it." },
         RelicId.LUCKY_SIX to common("Lucky Six", 2, 4) { "Each placed 6 or higher adds $it Charge." },
-        RelicId.SNAKE_EYES to common("Snake Eyes", 4, 7) { "Each placed die showing 1 deals $it damage." },
+        RelicId.SNAKE_EYES to common("Snake Eyes", 6, 10) { "Each placed die showing 1 deals $it damage." },
         RelicId.VITALITY to rare("Vitality", 10, 18) { "+$it max HP." },
         RelicId.GOLD_TOOTH to rare("Gold Tooth", 12, 20) { "+$it gold for every fight won." },
-        RelicId.OPENING_MOVE to common("Opening Move", 8, 14) { "Attack +$it on the first turn." },
-        RelicId.BLOOD_PACT to rare("Blood Pact", 4, 7) { "Attack +$it below half HP." },
-        RelicId.IRON_WILL to common("Iron Will", 4, 8) { "A Guard pair adds $it Charge." },
+        RelicId.OPENING_MOVE to common("Opening Move", 12, 18) { "Attack +$it on the first turn." },
+        RelicId.BLOOD_PACT to rare("Blood Pact", 6, 9) { "Attack +$it below half HP." },
+        RelicId.IRON_WILL to common("Iron Will", 6, 10) { "A Guard pair adds $it Charge." },
         RelicId.TWINS to common("Twin Fangs", 5, 9) { "Every pair also deals $it damage." },
         RelicId.GEMINI to epic("Gemini Charm", 0, 1) {
             "A roll with no pair: your lowest die copies another" + if (it > 0) ", with +$it." else "."
         },
         RelicId.MAKERS_MARK to rare("Maker's Mark", 2, 3) { "Stamped faces count +$it." },
-        RelicId.SOUL_ANVIL to common("Soul Anvil", 4, 7) { "Each placed stamped face deals $it damage." },
+        RelicId.SOUL_ANVIL to common("Soul Anvil", 6, 9) { "Each placed stamped face deals $it damage." },
         RelicId.SECOND_NATURE to common("Second Nature", 2, 3) { "A flipped die gets +$it." },
         RelicId.FULL_HOUSE to rare("Full House", 14, 24) { "Two combos in one turn deal $it damage." },
         RelicId.MISER to rare("Miser's Edge", 5, 9) { "Attack +1 per 25 gold held, up to +$it." },
@@ -214,7 +214,7 @@ object HeroConfig {
         HeroId.KNIGHT to HeroDef("Knight", "Balanced. No weakness.", hp = 35),
         HeroId.ROGUE to HeroDef(
             "Rogue", "+2 Flips, +25% dodge, dodges strike back. One Guard slot.",
-            hp = 36, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 8,
+            hp = 42, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
         ),
         HeroId.BERSERKER to HeroDef(
             "Berserker", "Attack grows as HP drops. One Evade slot.",
@@ -417,15 +417,15 @@ object ZoneConfig {
     val all = listOf(
         ZoneDef(
             "THE DUNGEON", listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE), EnemyId.THORNBACK,
-            hp = 50, hpPerStep = 4, damageBonus = 0, bossHp = 110, gold = 18, bossGold = 60,
+            hp = 50, hpPerStep = 4, damageBonus = 0, bossHp = 120, gold = 18, bossGold = 60,
         ),
         ZoneDef(
             "FROZEN CRYPT", listOf(EnemyId.GARGOYLE, EnemyId.SKELETON, EnemyId.WRAITH, EnemyId.REVENANT), EnemyId.WARDEN,
-            hp = 115, hpPerStep = 10, damageBonus = 6, bossHp = 290, gold = 22, bossGold = 80,
+            hp = 115, hpPerStep = 10, damageBonus = 6, bossHp = 295, gold = 22, bossGold = 80,
         ),
         ZoneDef(
             "EMBER DEPTHS", listOf(EnemyId.IMP, EnemyId.HOUND, EnemyId.PRIEST), EnemyId.DRAKE,
-            hp = 185, hpPerStep = 16, damageBonus = 12, bossHp = 440, gold = 26, bossGold = 120,
+            hp = 185, hpPerStep = 16, damageBonus = 12, bossHp = 475, gold = 26, bossGold = 120,
         ),
     )
 

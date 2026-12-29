@@ -57,14 +57,14 @@ object EventConfig {
         EventId.SPRING to EventDef(
             "Glowing Spring", "Clear water in a place that has none.",
             listOf(
-                EventChoice("Drink", "Heal 14 HP.", Effect(hp = 14)),
+                EventChoice("Drink", "Heal 18 HP.", Effect(hp = 18)),
                 EventChoice("Bathe", "+5 max HP.", Effect(maxHp = 5)),
             ),
         ),
         EventId.CHEST to EventDef(
             "Cursed Chest", "It breathes, very slowly.",
             listOf(
-                EventChoice("Force it open", "A relic, but -5 max HP.", Effect(maxHp = -5, relic = true)),
+                EventChoice("Force it open", "A relic, but -3 max HP.", Effect(maxHp = -3, relic = true)),
                 EventChoice("Shake it", "Take 20 loose coins.", Effect(gold = 20)),
             ),
         ),

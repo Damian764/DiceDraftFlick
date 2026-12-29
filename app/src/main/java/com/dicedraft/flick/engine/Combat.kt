@@ -81,7 +81,7 @@ object Combat {
         val combo = combo(state, slot)
         var total = dice.sumOf(::power)
         if (combo == Combo.PAIR && RelicId.DOUBLE_DOWN in state.relics) {
-            total = total * 2 + relic(state, RelicId.DOUBLE_DOWN)
+            total += relic(state, RelicId.DOUBLE_DOWN)
         }
         if (slot == SlotType.ATTACK && dice.isNotEmpty()) total += attackBonus(state)
         if (slot == SlotType.CHARGE) total += effect(dice, DieType.SPARK)
@@ -118,7 +118,7 @@ object Combat {
 
     fun incomingDamage(state: GameState): Int {
         if (state.enemyStunned) return 0
-        val frost = state.dice.filter { it.slot != null && it.type == DieType.FROST }.sumOf { it.value }
+        val frost = state.dice.filter { it.slot != null && it.type == DieType.FROST }.sumOf { (it.value + 1) / 2 }
         return max(0, state.enemy.intent.damage - frost)
     }
 

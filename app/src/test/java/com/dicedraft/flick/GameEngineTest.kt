@@ -53,7 +53,7 @@ class GameEngineTest {
 
     @Test fun spikedShieldReflectsEverything() {
         val s = drafting(5, 3).copy(relics = setOf(RelicId.SPIKED_SHIELD))
-        assertEquals(92, s.put(0, SlotType.GUARD).put(1, SlotType.GUARD).end().enemy.hp)
+        assertEquals(90, s.put(0, SlotType.GUARD).put(1, SlotType.GUARD).end().enemy.hp)
     }
 
     @Test fun dodgeChanceUsesDiceSumAndSpeed() {
@@ -229,15 +229,15 @@ class GameEngineTest {
     }
 
     @Test fun specialDiceHaveEffects() {
-        assertEquals(2, one(DieType.EMBER, 4, SlotType.ATTACK).end().enemy.burn)
+        assertEquals(3, one(DieType.EMBER, 4, SlotType.ATTACK).end().enemy.burn)
         assertEquals(12, one(DieType.VAMPIRE, 4, SlotType.ATTACK, upgraded = false).copy(playerHp = 10).end().playerHp)
-        assertEquals(3, Combat.resolve(one(DieType.STONE, 3, SlotType.GUARD)).let { o ->
+        assertEquals(4, Combat.resolve(one(DieType.STONE, 3, SlotType.GUARD)).let { o ->
             o.steps.first { it.kind == StepKind.GUARD }.playerShield - 3
         })
-        assertEquals(7, one(DieType.SPARK, 4, SlotType.CHARGE).end().charge)
+        assertEquals(8, one(DieType.SPARK, 4, SlotType.CHARGE).end().charge)
         assertEquals(2, one(DieType.GILDED, 4, SlotType.ATTACK).end().gold)
         val gale = drafting(4).copy(dice = listOf(Die(0, DieType.GALE, 4))).put(0, SlotType.EVADE)
-        assertEquals(55, Combat.dodgeChance(gale))
+        assertEquals(60, Combat.dodgeChance(gale))
     }
 
     @Test fun prismPairsWithAnything() {
@@ -325,7 +325,7 @@ class GameEngineTest {
 
     @Test fun parryFeedsChargeWithRiposte() {
         val s = drafting(5, 3).with(RelicId.RIPOSTE).both(SlotType.GUARD).end()
-        assertEquals(5, s.charge)
+        assertEquals(8, s.charge)
     }
 
     @Test fun embersBurnEveryTurnAndStack() {
@@ -336,7 +336,7 @@ class GameEngineTest {
 
     @Test fun tricksterFlipHurtsButNeverKills() {
         val s = drafting(2).with(RelicId.TRICKSTER)
-        assertEquals(97, GameEngine.reduce(s, Action.Flip(0)).state.enemy.hp)
+        assertEquals(95, GameEngine.reduce(s, Action.Flip(0)).state.enemy.hp)
         val weak = s.copy(enemy = s.enemy.copy(hp = 2))
         assertEquals(1, GameEngine.reduce(weak, Action.Flip(0)).state.enemy.hp)
     }
@@ -495,9 +495,9 @@ class GameEngineTest {
         assertNull(GameEngine.reduce(s, Action.Unassign(0)).state.dice[0].slot)
     }
 
-    @Test fun doubleDownTriggersPairTwice() {
+    @Test fun doubleDownAddsToAPair() {
         val s = drafting(3, 3).copy(relics = setOf(RelicId.DOUBLE_DOWN))
-        assertEquals(12, Combat.slotPower(s.put(0, SlotType.ATTACK).put(1, SlotType.ATTACK), SlotType.ATTACK))
+        assertEquals(9, Combat.slotPower(s.put(0, SlotType.ATTACK).put(1, SlotType.ATTACK), SlotType.ATTACK))
     }
 
     @Test fun momentumKeepsAtMostFive() {
@@ -514,7 +514,7 @@ class GameEngineTest {
     @Test fun frostReducesIncoming() {
         val base = drafting(3)
         val s = base.copy(dice = listOf(Die(0, DieType.FROST, 3))).put(0, SlotType.ATTACK)
-        assertEquals(5, Combat.incomingDamage(s))
+        assertEquals(6, Combat.incomingDamage(s))
     }
 
     @Test fun fullChargeStunsAndStrikesNextTurn() {
@@ -625,12 +625,12 @@ class GameEngineTest {
         phase = Phase.REWARD, rewards = listOf(Reward.Anvil(work)),
     ).let { GameEngine.reduce(it, Action.PickReward(0)).state }
 
-    @Test fun reforgeTurnsAOneIntoASix() {
+    @Test fun reforgeTurnsAOneIntoAnEight() {
         val at = anvil(Work.REFORGE)
         assertEquals(Phase.ANVIL, at.phase)
         val done = GameEngine.reduce(at, Action.Strike(0, 0)).state
         assertEquals(Phase.PATH, done.phase)
-        assertEquals(listOf(6, 2, 3, 4, 5, 6), Faces.of(done.dice[0]).map { it.value })
+        assertEquals(listOf(8, 2, 3, 4, 5, 6), Faces.of(done.dice[0]).map { it.value })
         assertEquals(done, SaveCodec.decode(SaveCodec.encode(done)))
     }
 
@@ -723,7 +723,7 @@ class GameEngineTest {
     }
 
     @Test fun aBiteCannotKill() {
-        assertFalse(GameEngine.canThrow(drafting(2).copy(playerHp = 3, hunger = 1)))
+        assertFalse(GameEngine.canThrow(drafting(2).copy(playerHp = 2, hunger = 1)))
     }
 
     @Test fun noStunStraightAfterAStun() {
