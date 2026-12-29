@@ -125,6 +125,25 @@ class ScreenshotTest {
 
     @Test fun victory() = capture("39-victory", fallen().copy(victory = true, zone = 2, playerHp = 12))
 
+    private fun gambling() = drafting().let {
+        it.copy(hunger = 4, throws = 3, dice = it.dice + Die(100, DieType.BONE, 7) + Die(101, DieType.BONE, 3))
+    }
+
+    @Test fun bones() = capture("40-bones", gambling())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun smallBones() = capture("41-bones-small", gambling().let { it.copy(dice = it.dice + Die(102, DieType.BONE, 9) + Die(4, DieType.STANDARD, 2)) })
+
+    @Test fun tossing() = capture("42-toss", drafting().copy(hunger = 3)) {
+        compose.onNodeWithContentDescription("Knucklebones, 3 in 6 to bite").performClick()
+        compose.mainClock.advanceTimeBy(200)
+    }
+
+    @Test fun tossed() = capture("43-tossed", drafting().copy(hunger = 3)) {
+        compose.onNodeWithContentDescription("Knucklebones, 3 in 6 to bite").performClick()
+        compose.mainClock.advanceTimeBy(1200)
+    }
+
     /** The whole app, starting on the menu, with some history behind it. */
     private fun menu(name: String, progress: Progress = sample(), then: () -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()

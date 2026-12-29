@@ -190,7 +190,7 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
         }
     }
     Text("YOUR DICE", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Palette.gold)
-    game.dice.forEach { die ->
+    game.dice.filter { it.type != DieType.BONE }.forEach { die ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Faces.of(die).forEach { side ->
                 DieFace(Die(die.id, die.type, side.value, stamp = side.stamp, upgraded = die.upgraded), 40.dp)
@@ -230,7 +230,8 @@ internal fun ColumnScope.RulesContent() {
     }
     Text(
         "Parry: Guard dice equal the hit. Dodge: (Evade total − speed) × ${Rules.EVADE_PERCENT_PER_PIP}%. " +
-            "Flip: turns a tray die to its opposite face. A full Charge meter stuns.",
+            "Flip: turns a tray die to its opposite face. A full Charge meter stuns, though never twice in a row. " +
+            "Knucklebones: a number on his die joins your hand for one turn; a skull bites. Each throw adds a skull until the next fight or bite.",
         fontSize = 13.sp, color = Palette.parchment,
     )
 }

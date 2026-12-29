@@ -11,7 +11,10 @@ enum class SlotType(val title: String, val capacity: Int) {
     CHARGE("CHARGE", 2),
 }
 
-enum class DieType { STANDARD, HEAVY, SWINGY, FROST, EMBER, VAMPIRE, STONE, GALE, SPARK, GILDED, PRISM }
+enum class DieType { STANDARD, HEAVY, SWINGY, FROST, EMBER, VAMPIRE, STONE, GALE, SPARK, GILDED, PRISM,
+    /** Thrown by Knucklebones; gone when the turn ends. */
+    BONE,
+}
 
 enum class Tier { COMMON, RARE, EPIC }
 
@@ -160,6 +163,13 @@ data class GameState(
     /** The work waiting for a face to be picked, and the screen it came from. */
     val anvil: Work? = null,
     val anvilFrom: Phase = Phase.REWARD,
+    /** Skulls on Knucklebones' die: the chance in six that the next throw bites. */
+    val hunger: Int = 1,
+    /** Bitten this turn, so no more throws until the next. */
+    val bitten: Boolean = false,
+    /** Run tallies: throws that paid, and bites taken. */
+    val throws: Int = 0,
+    val bites: Int = 0,
     /** Playing on after the dungeon was cleared. */
     val endless: Boolean = false,
     /** Current position on the zone's map. */
@@ -193,6 +203,7 @@ sealed interface Action {
     data class Strike(val dieId: Int, val side: Int) : Action
     data object LeaveAnvil : Action
     data object KeepGoing : Action
+    data object ThrowBone : Action
 }
 
 enum class StepKind { ATTACK, THORNS, GUARD, EVADE, CHARGE, HEAVY_STRIKE, ENEMY_HIT, PARRY, DODGE, STUNNED, HEAL, INTERRUPT, WIND_UP, OVERKILL }

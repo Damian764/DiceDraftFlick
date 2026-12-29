@@ -42,6 +42,7 @@ object GameEngine {
             if (state.phase == Phase.ANVIL) state.copy(phase = state.anvilFrom, anvil = null) else state,
         )
         Action.KeepGoing -> Transition(keepGoing(state))
+        Action.ThrowBone -> Transition(throwBone(state))
         is Action.PickPath -> Transition(pickPath(state, action.index))
         is Action.BuyRelic -> Transition(buy(state, action.slot))
         Action.RerollShop -> Transition(rerollShop(state))
@@ -101,7 +102,8 @@ object GameEngine {
             combatRerolls = Combat.relic(state, RelicId.QUICK_HAND),
             enemy = EnemyState(id, def.name, hp, hp, 0, def.pattern.first()),
             // Nothing placed yet, so the roots have nothing to remember.
-            dice = state.dice.map { it.copy(slot = null) },
+            dice = state.dice.filter { it.type != DieType.BONE }.map { it.copy(slot = null) },
+            hunger = 1,
             flips = Rules.FLIPS_PER_FIGHT + state.flipBonus + HeroConfig.all.getValue(state.hero).bonusFlips -
                 if (state.level >= 3) 1 else 0,
         )
@@ -127,7 +129,9 @@ object GameEngine {
             heavyStrikeReady = false,
             lockedSlot = locked,
             turnRerolls = Rules.REROLLS_PER_TURN,
-            dice = state.dice.map { it.copy(slot = null, bonus = 0, hexed = false, stolen = false) },
+            dice = state.dice.filter { it.type != DieType.BONE }
+                .map { it.copy(slot = null, bonus = 0, hexed = false, stolen = false) },
+            bitten = false,
         )
     }
 
@@ -161,10 +165,44 @@ object GameEngine {
         return scaled(next, state)
     }
 
+    /** HP a bite would cost right now. */
+    fun bite(state: GameState): Int = state.hunger * Rules.BITE_PER_SKULL
+
+    /** A bite can never kill, so a throw needs the blood to pay for it. */
+    fun canThrow(state: GameState): Boolean = state.phase == Phase.DRAFTING && !state.bitten &&
+        state.playerHp > bite(state) &&
+        state.dice.count { it.type == DieType.BONE } < Rules.BONES_PER_TURN
+
+    /**
+     * The gamble. A number becomes an extra die for this turn, larger the hungrier the bone is,
+     * and adds a skull. A skull bites, takes back this turn's bones and calms it down.
+     */
+    private fun throwBone(state: GameState): GameState {
+        if (!canThrow(state)) return state
+        val rng = Rng(state.rngState)
+        if (rng.nextInt(6) < state.hunger) {
+            return state.copy(
+                rngState = rng.state,
+                playerHp = state.playerHp - bite(state),
+                dice = state.dice.filter { it.type != DieType.BONE },
+                hunger = 1, bitten = true, bites = state.bites + 1,
+            )
+        }
+        val face = min(Rules.FACE_MAX, rng.nextInt(6) + 1 + state.hunger - 1)
+        val id = maxOf(100, state.dice.maxOf { it.id } + 1)
+        return state.copy(
+            rngState = rng.state,
+            dice = state.dice + Die(id, DieType.BONE, face),
+            hunger = min(Rules.HUNGER_MAX, state.hunger + 1),
+            throws = state.throws + 1,
+        )
+    }
+
     /** Turns a tray die to its opposite face (a 2 becomes a 5). */
     private fun flip(state: GameState, dieId: Int): GameState {
         if (state.phase != Phase.DRAFTING || state.flips <= 0) return state
-        val die = state.dice.find { it.id == dieId && it.slot == null && !it.stolen } ?: return state
+        val die = state.dice.find { it.id == dieId && it.slot == null && !it.stolen && it.type != DieType.BONE }
+            ?: return state
         val lift = Combat.relic(state, RelicId.SECOND_NATURE)
         var turned = Faces.turned(die).copy(hexed = false)
         if (lift > 0) turned = turned.copy(bonus = maxOf(turned.bonus, (if (die.upgraded) 1 else 0) + lift))
@@ -207,7 +245,7 @@ object GameEngine {
     /** With no pair among the free dice, the lowest copies the highest of the others. */
     private fun gemini(state: GameState, dice: List<Die>): List<Die> {
         if (RelicId.GEMINI !in state.relics) return dice
-        val free = dice.filter { it.slot == null && !it.stolen }
+        val free = dice.filter { it.slot == null && !it.stolen && it.type != DieType.BONE }
         if (free.size < 2 || free.map { it.value }.distinct().size < free.size) return dice
         val low = free.minBy { it.value }
         val high = free.filter { it.id != low.id }.maxBy { it.value }
@@ -218,9 +256,11 @@ object GameEngine {
     /** Rerolls every die still in the tray. Slotted dice are kept. */
     private fun reroll(state: GameState): GameState {
         if (state.phase != Phase.DRAFTING || state.rerollsLeft <= 0) return state
-        if (state.dice.none { it.slot == null && !it.stolen }) return state
+        if (state.dice.none { it.slot == null && !it.stolen && it.type != DieType.BONE }) return state
         val rng = Rng(state.rngState)
-        val dice = state.dice.map { if (it.slot != null || it.stolen) it else rolled(it, rng) }
+        val dice = state.dice.map {
+            if (it.slot != null || it.stolen || it.type == DieType.BONE) it else rolled(it, rng)
+        }
         val useTurn = state.turnRerolls > 0
         return state.copy(
             rngState = rng.state,
@@ -234,7 +274,7 @@ object GameEngine {
         val extra = Combat.relic(state, RelicId.LOADED_EDGE)
         fun base(d: Die) = if (d.upgraded) 1 else 0
         if (extra == 0 || dice.any { it.bonus > base(it) }) return dice
-        val lowest = dice.filter { it.slot == null && !it.stolen }.minByOrNull { it.face } ?: return dice
+        val lowest = dice.filter { it.slot == null && !it.stolen && it.type != DieType.BONE }.minByOrNull { it.face } ?: return dice
         return dice.map { if (it.id == lowest.id) it.copy(bonus = base(it) + extra) else it }
     }
 
@@ -285,6 +325,8 @@ object GameEngine {
             else -> zone.gold
         }
         val paid = state.copy(
+            // Borrowed bones go back before anything is counted or forged.
+            dice = state.dice.filter { it.type != DieType.BONE },
             gold = state.gold + prize + Combat.relic(state, RelicId.GOLD_TOOTH),
             playerMaxHp = state.playerMaxHp + eliteHp,
             playerHp = state.playerHp + eliteHp,
@@ -308,7 +350,7 @@ object GameEngine {
     /** One new die, one relic, one improvement and one job for the anvil. [rich] fights offer a rare relic. */
     private fun rewards(state: GameState, rng: Rng, rich: Boolean): List<Reward> {
         val dieTypes = if (state.dice.any { it.type == DieType.STANDARD }) {
-            rng.shuffled(DieType.entries - DieType.STANDARD)
+            rng.shuffled(DieType.entries - DieType.STANDARD - DieType.BONE)
         } else {
             emptyList()
         }
@@ -495,7 +537,7 @@ object GameEngine {
             gains += "${RelicConfig.all.getValue(id).title} upgraded"
         }
         if (e.newDie) {
-            val type = rng.pick(DieType.entries - DieType.STANDARD)
+            val type = rng.pick(DieType.entries - DieType.STANDARD - DieType.BONE)
             next = apply(next, Reward.NewDie(type))
             gains += "${type.name.lowercase()} die"
         }

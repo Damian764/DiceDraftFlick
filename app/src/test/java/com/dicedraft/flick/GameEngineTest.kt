@@ -18,6 +18,7 @@ import com.dicedraft.flick.engine.Tracker
 import com.dicedraft.flick.engine.SaveCodec
 import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.engine.Faces
+import com.dicedraft.flick.engine.Banter
 import com.dicedraft.flick.model.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -548,14 +549,17 @@ class GameEngineTest {
     /** Plays many runs with a simple bot, checking save round-trips and that every run ends. */
     @Test fun botRunsSurviveSaveAndReload() {
         var wins = 0
+        var longest = 0
         var furthest = 0
         val deaths = IntArray(ZoneConfig.all.size)
         for (seed in 1L..500L) {
             val end = playBot(seed)
             assertEquals(Phase.GAME_OVER, end.phase)
-            if (end.victory) wins++ else deaths[end.zone]++
+            if (end.victory) wins++ else deaths[minOf(end.zone, deaths.lastIndex)]++
+            if (end.endless) longest = maxOf(longest, end.zone)
             furthest = maxOf(furthest, end.zone)
         }
+        println("longest endless zone: $longest")
         println("bot wins: $wins/500, deaths per zone: ${deaths.toList()}")
         assertTrue(furthest > 0)
     }
@@ -565,7 +569,13 @@ class GameEngineTest {
         repeat(40000) {
             assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
             val action = when (s.phase) {
-                Phase.DRAFTING -> { s = draft(s); Action.EndTurn }
+                Phase.DRAFTING -> {
+                    if (seed % 2 == 0L) while (s.hunger <= 2 && GameEngine.canThrow(s)) {
+                        s = GameEngine.reduce(s, Action.ThrowBone).state
+                    }
+                    s = draft(s)
+                    Action.EndTurn
+                }
                 Phase.REWARD, Phase.FORGE -> Action.PickReward(seed.toInt() % s.rewards.size)
                 Phase.ANVIL -> weakest(s)
                 Phase.PATH -> Action.PickPath(seed.toInt() % GameEngine.choices(s).size)
@@ -679,5 +689,52 @@ class GameEngineTest {
         val next = GameEngine.reduce(on.copy(rewards = listOf(Reward.NewRelic(RelicId.TWINS))), Action.PickReward(0)).state
         assertEquals(3, next.zone)
         assertTrue(next.enemy.maxHp > ZoneConfig.all[2].hp)
+    }
+
+    private fun thrown(hunger: Int, want: (GameState) -> Boolean): Pair<GameState, GameState> =
+        (1L..200L).asSequence()
+            .map { drafting(2, 3).copy(rngState = it, hunger = hunger) }
+            .map { it to GameEngine.reduce(it, Action.ThrowBone).state }
+            .first { want(it.second) }
+
+    @Test fun aPaidThrowAddsABoneDieAndASkull() {
+        val (_, after) = thrown(2) { !it.bitten }
+        val bone = after.dice.single { it.type == DieType.BONE }
+        assertTrue(bone.face in 2..7)
+        assertEquals(3, after.hunger)
+        assertEquals(1, after.throws)
+        assertEquals(after, SaveCodec.decode(SaveCodec.encode(after)))
+    }
+
+    @Test fun aBiteCostsBloodAndTakesTheBonesBack() {
+        val (before, after) = thrown(3) { it.bitten }
+        assertEquals(before.playerHp - 3 * Rules.BITE_PER_SKULL, after.playerHp)
+        assertTrue(after.dice.none { it.type == DieType.BONE })
+        assertEquals(1, after.hunger)
+        assertFalse(GameEngine.canThrow(after))
+    }
+
+    @Test fun boneDiceVanishWithTheTurn() {
+        var s = thrown(1) { !it.bitten }.second
+        val bone = s.dice.last().id
+        s = GameEngine.reduce(s, Action.Assign(bone, SlotType.ATTACK)).state.end()
+        while (s.phase != Phase.DRAFTING) s = GameEngine.reduce(s, Action.Advance).state
+        assertTrue(s.dice.none { it.type == DieType.BONE })
+    }
+
+    @Test fun aBiteCannotKill() {
+        assertFalse(GameEngine.canThrow(drafting(2).copy(playerHp = 3, hunger = 1)))
+    }
+
+    @Test fun noStunStraightAfterAStun() {
+        val s = drafting(9, 9).copy(enemyStunned = true, charge = 15).both(SlotType.CHARGE).end()
+        assertFalse(s.heavyStrikeReady)
+        assertEquals(Rules.CHARGE_MAX - 1, s.charge)
+    }
+
+    @Test fun knucklebonesRemembersTheGolem() {
+        val run = RunRecord(0, "A", HeroId.KNIGHT, 0, RunOutcome.DIED, 9, EnemyId.THORNBACK, emptySet())
+        val said = Banter.greeting(Progress(history = listOf(run)), GameEngine.newRun("x"))
+        assertTrue("Golem" in said)
     }
 }

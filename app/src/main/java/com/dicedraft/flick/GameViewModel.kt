@@ -87,6 +87,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun strike(dieId: Int, side: Int) = apply(Action.Strike(dieId, side))
     fun leaveAnvil() = apply(Action.LeaveAnvil)
     fun keepGoing() = apply(Action.KeepGoing)
+    fun throwBone() = apply(Action.ThrowBone)
 
     /** A blank seed starts a random run. */
     fun newRun(typed: String, hero: HeroId, level: Int) = start { freshRun(typed, hero, level, it) }

@@ -34,6 +34,7 @@ import com.dicedraft.flick.config.MapConfig
 import com.dicedraft.flick.config.ZoneConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.dicedraft.flick.engine.Banter
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.feedback.Sfx
@@ -42,6 +43,7 @@ import com.dicedraft.flick.feedback.tick
 import com.dicedraft.flick.model.*
 import com.dicedraft.flick.ui.theme.Palette
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
@@ -162,10 +164,52 @@ fun GameScreen(viewModel: GameViewModel) {
     }
 
     val drafting = game.phase == Phase.DRAFTING
+    // Knucklebones: the throw being shown, and what he is saying.
+    var toss by remember { mutableStateOf<Toss?>(null) }
+    var said by remember { mutableStateOf<String?>(null) }
+    fun say(line: String?) {
+        if (settings.chatter && line != null) said = line
+    }
+    fun remark(moment: Banter.Moment, chance: Int = 100) {
+        if (Random.nextInt(100) < chance) say(Banter.line(moment, Random.nextInt(1000)))
+    }
+    // He speaks as a fight opens: a greeting, a warning about a boss, a word on a new zone.
+    LaunchedEffect(game.seed, game.fightIndex) {
+        if (game.turn != 1 || game.phase == Phase.GAME_OVER) return@LaunchedEffect
+        val boss = game.enemy.id == ZoneConfig.of(game.zone).boss && !game.elite
+        when {
+            game.fightIndex == 0 -> say(Banter.greeting(ui.progress, game))
+            boss -> say(Banter.boss(game.enemy.id))
+            game.elite -> remark(Banter.Moment.ELITE)
+            game.row == 0 && game.zone == 1 -> remark(Banter.Moment.ZONE2)
+            game.row == 0 && game.zone == 2 -> remark(Banter.Moment.ZONE3)
+        }
+    }
+    val dying = game.playerHp * 10 <= game.playerMaxHp * 3 && game.phase == Phase.DRAFTING
+    LaunchedEffect(dying) { if (dying) remark(Banter.Moment.LOW_HP, 70) }
+    LaunchedEffect(ui.stepNumber) {
+        if (ui.stepNumber == 0 || step == null) return@LaunchedEffect
+        val dealt = step.onEnemy && step.kind in listOf(StepKind.ATTACK, StepKind.HEAVY_STRIKE)
+        when {
+            step.kind == StepKind.PARRY -> remark(Banter.Moment.PARRY, 60)
+            dealt && step.enemyHp <= 0 -> remark(Banter.Moment.KILL, 40)
+            dealt && amountOf(step.text) >= 25 -> remark(Banter.Moment.BIG_HIT, 60)
+        }
+    }
+    fun throwBone() {
+        if (toss != null || !GameEngine.canThrow(game)) return
+        // The engine is deterministic, so the result can be read before it is shown.
+        val next = GameEngine.reduce(game, Action.ThrowBone).state
+        val face = if (next.bitten) null else next.dice.last().face
+        toss = Toss(face, GameEngine.bite(game), game.hunger, game.throws + game.bites)
+        said = null
+        viewModel.throwBone()
+    }
+
     // Three hints across the opening turns of the very first run.
     var seenTip by rememberSaveable { mutableStateOf(0) }
     val tipKey = if (ui.progress.runs == 0 && game.zone == 0 && game.row == 0 && drafting) game.turn else 0
-    val tip = when (tipKey.takeIf { it != seenTip }) {
+    val tip = when (tipKey.takeIf { it != seenTip && said == null }) {
         1 -> "Flick or drag each die into a slot. ATTACK hurts, GUARD blocks. Then END TURN."
         2 -> "Two dice in one slot make combos: a PAIR (3+3) or a RUN (3+4)."
         3 -> "The enemy shows its next hit. GUARD exactly that number to PARRY it back."
@@ -256,6 +300,9 @@ fun GameScreen(viewModel: GameViewModel) {
 
             Box(Modifier.weight(0.35f).fillMaxWidth()) {
                 EnemyZone(game, step, ui.stepNumber, preview, Modifier.matchParentSize()) { enemyAt = it }
+                said?.let { line ->
+                    SpeechBubble(line, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp)) { said = null }
+                }
                 if (tip != null) TipCard(tip, Modifier.align(Alignment.BottomCenter).padding(6.dp)) { seenTip = tipKey }
                 // Owned relics, down the side. Tap to read them.
                 Column(
@@ -353,6 +400,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 onFlip = { haptics.thud(); audio?.play(Sfx.FLIP); viewModel.flip() },
                 die = { die, size -> dieView(die, size.value.toInt()) },
                 modifier = Modifier.weight(0.32f).fillMaxWidth(),
+                bone = { BoneStrip(game, ::throwBone) },
             )
         }
 
@@ -427,6 +475,17 @@ fun GameScreen(viewModel: GameViewModel) {
             }
         }
         if (help) HelpOverlay(game) { help = false }
+        toss?.let {
+            TossOverlay(it, settings.fast) { result ->
+                toss = null
+                haptics.thud()
+                when {
+                    result.face == null -> remark(Banter.Moment.BITTEN)
+                    result.hunger >= 3 -> remark(Banter.Moment.GREEDY)
+                    else -> remark(Banter.Moment.PAID, 50)
+                }
+            }
+        }
     }
 }
 

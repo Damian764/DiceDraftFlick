@@ -29,6 +29,8 @@ data class Settings(
     val shake: Boolean = true,
     val fast: Boolean = false,
     val music: Boolean = true,
+    /** Knucklebones comments on the run. */
+    val chatter: Boolean = true,
     /** Opens all heroes, relics and levels, for testing. */
     val unlockAll: Boolean = false,
 )
@@ -190,7 +192,7 @@ object ProgressCodec {
                 )
             }
             put("sound", settings.sound); put("haptics", settings.haptics); put("shake", settings.shake)
-            put("fast", settings.fast); put("music", settings.music)
+            put("fast", settings.fast); put("music", settings.music); put("chatter", settings.chatter)
             put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll)
         }
         return StringWriter().also { p.store(it, null) }.toString()
@@ -228,6 +230,7 @@ object ProgressCodec {
             settings = Settings(
                 sound = bool("sound", defaults.sound), haptics = bool("haptics", defaults.haptics),
                 shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast), music = bool("music", defaults.music),
+                chatter = bool("chatter", defaults.chatter),
                 unlockAll = bool("unlockAll", defaults.unlockAll),
             ),
         )

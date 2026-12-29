@@ -121,6 +121,20 @@ def effects():
     ))
 
 
+def knucklebones():
+    # Dry bones shaken in a fist.
+    save("sfx_rattle", mix(*[
+        (i * 0.05 + rng.uniform(0, 0.025), mix((0, noise(0.025, 0.5, 3, 0.15)), (0, tone(0.03, rng.uniform(700, 1500), "tri", 0.4))))
+        for i in range(12)
+    ]))
+    # Jaws: a crunch, then something low and pleased.
+    save("sfx_bite", mix(
+        (0, noise(0.09, 0.9, 1.5, 0.2, 5)), (0.1, noise(0.14, 0.8, 2, 0.4, 7)),
+        (0.12, tone(0.45, 150, "square", 0.45, end=45, vibrato=0.1)),
+    ))
+    save("sfx_talk", tone(0.045, 190, "pulse", 0.35, end=150, decay=0.6))
+
+
 def track(name, bpm, chords, lead, drums=True, bars_per_chord=1, lead_kind="pulse", vol=0.55):
     """A loop: bass and arpeggio follow [chords], [lead] is one note (or '.') per half beat."""
     beat = 60 / bpm
@@ -175,6 +189,7 @@ def music():
 
 if __name__ == "__main__":
     effects()
+    knucklebones()
     music()
     for f in sorted(os.listdir(OUT)):
         with wave.open(f"{OUT}/{f}") as w:

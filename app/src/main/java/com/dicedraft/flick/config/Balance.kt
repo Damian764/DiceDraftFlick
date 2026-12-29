@@ -45,6 +45,11 @@ object Rules {
     const val REFORGE_TO = 6
     const val FACE_MAX = 9
 
+    // Knucklebones' die.
+    const val HUNGER_MAX = 5
+    const val BITE_PER_SKULL = 3
+    const val BONES_PER_TURN = 3
+
     // Boss rules.
     const val SCORCH_DAMAGE = 2
     const val LEVEL_HP_PERCENT = 115
@@ -109,6 +114,7 @@ object DiceConfig {
         DieType.SPARK to DieDef(d6, 3, 5) { "In Charge, +$it extra Charge." },
         DieType.GILDED to DieDef(d6, 2, 4) { "In any slot, earns $it gold." },
         DieType.PRISM to DieDef(d6) { "Makes a pair with any die beside it." },
+        DieType.BONE to DieDef(d6) { "Knucklebones' gift. Gone at the end of the turn." },
     )
     val faces: Map<DieType, List<Int>> = all.mapValues { it.value.faces }
 

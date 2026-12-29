@@ -50,6 +50,7 @@ object Palette {
         DieType.SPARK -> Color(0xFFC9A0F5)
         DieType.GILDED -> Color(0xFFFFDB3D)
         DieType.PRISM -> Color(0xFFF7A8DC)
+        DieType.BONE -> Color(0xFF453856)
     }
 }
 

@@ -12,7 +12,7 @@ enum class Sfx(val res: Int) {
     HURT(R.raw.sfx_hurt), BLOCK(R.raw.sfx_block), PARRY(R.raw.sfx_parry), DODGE(R.raw.sfx_dodge),
     HEAL(R.raw.sfx_heal), COIN(R.raw.sfx_coin), CHARGE(R.raw.sfx_charge), STUN(R.raw.sfx_stun),
     COMBO(R.raw.sfx_combo), DEATH(R.raw.sfx_death), WIN(R.raw.sfx_win), LOSE(R.raw.sfx_lose),
-    BOSS(R.raw.sfx_boss),
+    BOSS(R.raw.sfx_boss), RATTLE(R.raw.sfx_rattle), BITE(R.raw.sfx_bite), TALK(R.raw.sfx_talk),
 }
 
 enum class Track(val res: Int) {

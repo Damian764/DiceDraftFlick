@@ -29,6 +29,7 @@ object SaveCodec {
         put("zone", s.zone); put("kills", s.kills); put("damage", s.damageDealt); put("bestTurn", s.bestTurn)
         put("turns", s.turnsPlayed); put("daily", s.daily); put("event", s.event); put("eventResult", s.eventResult)
         put("anvil", s.anvil); put("anvilFrom", s.anvilFrom); put("endless", s.endless)
+        put("hunger", s.hunger); put("bitten", s.bitten); put("throws", s.throws); put("bites", s.bites)
         put("upgradedRelics", s.upgradedRelics.joinToString(",")); put("shopRerolls", s.shopRerolls)
         put("shop", s.shop.joinToString(",") { it?.name ?: "-" }); put("hero", s.hero); put("level", s.level); put("burn", s.enemy.burn); put("seed", s.seed); put("row", s.row); put("col", s.col)
         put("dice", s.dice.joinToString(";") {
@@ -112,6 +113,10 @@ object SaveCodec {
             anvil = p.getProperty("anvil")?.let { Work.valueOf(it) },
             anvilFrom = p.getProperty("anvilFrom")?.let { Phase.valueOf(it) } ?: Phase.REWARD,
             endless = p.getProperty("endless").toBoolean(),
+            hunger = p.getProperty("hunger")?.toInt() ?: 1,
+            bitten = p.getProperty("bitten").toBoolean(),
+            throws = p.getProperty("throws")?.toInt() ?: 0,
+            bites = p.getProperty("bites")?.toInt() ?: 0,
             combatRerolls = int("combatRerolls"),
             flips = int("flips"),
             elite = str("elite").toBoolean(),

@@ -12,8 +12,8 @@ android {
         applicationId = "com.dicedraft.flick"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.13"
+        versionCode = 14
+        versionName = "0.14"
     }
     // A fixed debug key, so a new build installs over the previous one.
     signingConfigs {

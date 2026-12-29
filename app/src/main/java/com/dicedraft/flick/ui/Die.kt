@@ -91,7 +91,8 @@ fun DieFace(die: Die, size: Dp, modifier: Modifier = Modifier, selected: Boolean
                 px(Color(0xFFF2C14E), 1, 12, 3, 3)
                 px(Color.White, 2, 13, 1, 1)
             }
-            PIPS[die.face]?.forEach { (x, y) -> px(Color(0xFF181020), 3 + 4 * x, 2 + 3 * y + y / 2, 2, 2) }
+            val pip = if (die.type == DieType.BONE) Color(0xFFF4EBD8) else Color(0xFF181020)
+            PIPS[die.face]?.forEach { (x, y) -> px(pip, 3 + 4 * x, 2 + 3 * y + y / 2, 2, 2) }
             // And carries a gem on its lower side, clear of the pips.
             die.stamp?.let { work ->
                 px(Color(0xFF181020), 10, 11, 6, 5)

@@ -259,7 +259,7 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
                     Detail("Work faces at a forge or as a fight reward.")
                     Work.entries.forEach { Detail("${AnvilConfig.title(it)}: ${AnvilConfig.description(it)}") }
                 }
-                DieType.entries.forEach { type ->
+                (DieType.entries - DieType.BONE).forEach { type ->
                 Panel {
                     Title("${type.name} DIE", Palette.die(type))
                     Detail(DiceConfig.description(type, false))
@@ -451,6 +451,7 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
 private fun SettingsList(settings: Settings, change: (Settings) -> Unit, reset: () -> Unit) {
     Toggle("Sound effects", "Dice, hits and jingles.", settings.sound) { change(settings.copy(sound = it)) }
     Toggle("Music", "Chiptune for the menu and each zone.", settings.music) { change(settings.copy(music = it)) }
+    Toggle("Knucklebones talks", "The die has opinions.", settings.chatter) { change(settings.copy(chatter = it)) }
     Toggle("Vibration", "Haptic ticks and thuds.", settings.haptics) { change(settings.copy(haptics = it)) }
     Toggle("Screen shake", "Shake on heavy hits.", settings.shake) { change(settings.copy(shake = it)) }
     Toggle("Fast animations", "Turns resolve about twice as fast.", settings.fast) { change(settings.copy(fast = it)) }

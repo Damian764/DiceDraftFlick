@@ -96,6 +96,8 @@ fun DiceTray(
     onFlip: () -> Unit,
     die: @Composable (Die, Dp) -> Unit,
     modifier: Modifier,
+    /** Knucklebones' place, above the buttons. */
+    bone: @Composable () -> Unit = {},
 ) {
     val drafting = game.phase == Phase.DRAFTING
     Column(
@@ -109,7 +111,7 @@ fun DiceTray(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (game.phase != Phase.TELEGRAPH) {
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val cell = minOf(64.dp, (maxWidth - 24.dp) / game.dice.size)
+                val cell = minOf(64.dp, (maxWidth - 6.dp * (game.dice.size - 1)) / game.dice.size)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     game.dice.forEach { d ->
                         // Empty cells keep the others still when a die leaves.
@@ -144,7 +146,6 @@ fun DiceTray(
             !drafting -> null
             selected != null ->
                 "${selected.type.name}: ${DiceConfig.description(selected.type, selected.upgraded)}"
-            game.dice.none { it.slot != null } -> "Flick a die up, or tap die then slot"
             else -> null
         }
         if (hint != null) {
@@ -154,10 +155,12 @@ fun DiceTray(
                 modifier = Modifier.padding(bottom = 4.dp),
             )
         }
+        if (drafting && hint == null) Box(Modifier.padding(bottom = 6.dp)) { bone() }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TrayButton(
                 Glyph.REROLL, "REROLL", "${game.rerollsLeft} left", Palette.gold,
-                enabled = drafting && game.rerollsLeft > 0 && game.dice.any { it.slot == null && !it.stolen },
+                enabled = drafting && game.rerollsLeft > 0 &&
+                    game.dice.any { it.slot == null && !it.stolen && it.type != DieType.BONE },
                 onClick = onReroll, modifier = Modifier.weight(1f),
             )
             TrayButton(

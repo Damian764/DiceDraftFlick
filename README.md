@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 69 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 75 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -83,6 +83,12 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 - Boss rules: the Golem's roots lock a slot you filled, the Warden takes your best die every second turn,
   the Drake scorches slots holding two dice.
 - Levels 4-8, each adding a rule. After clearing the dungeon you can keep going for score.
+
+## Knucklebones (0.14)
+- A talking cursed die. Throw it (tap or flick up) for an extra die this turn; a skull bites and takes
+  this turn's bones back. Each paid throw adds a skull and raises the numbers, until a bite or the next fight.
+- He comments on the run and remembers how the last one ended. Can be muted in Settings.
+- A Charge stun can no longer follow straight after another.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

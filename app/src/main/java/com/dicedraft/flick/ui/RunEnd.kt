@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dicedraft.flick.config.EnemyConfig
+import com.dicedraft.flick.engine.Banter
 import com.dicedraft.flick.engine.Progress
 import com.dicedraft.flick.engine.Score
 import com.dicedraft.flick.engine.Unlock
@@ -76,6 +77,18 @@ fun RunEndScreen(
             }
             if (game.daily.isNotEmpty()) {
                 Text("DAILY RUN ${game.daily}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.shield)
+            }
+            if (progress.settings.chatter) {
+                Row(
+                    Modifier.fillMaxWidth().background(Palette.panel, PixelShape()).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BoneDie(34.dp)
+                    Text(
+                        Banter.farewell(game), fontSize = 13.sp, lineHeight = 15.sp, color = Palette.parchment,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
             }
             Text("${count.value.toInt()}", style = loud(64, Palette.gold))
             if (done) {

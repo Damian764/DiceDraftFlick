@@ -183,7 +183,11 @@ object Combat {
         fun addCharge(amount: Int) {
             if (amount <= 0) return
             charge += amount
-            if (charge >= Rules.CHARGE_MAX) {
+            // No stun straight after a stun, or a big enough build would never be hit again.
+            if (state.enemyStunned) {
+                charge = min(charge, Rules.CHARGE_MAX - 1)
+                step(StepKind.CHARGE, "+$amount CHARGE", onEnemy = false)
+            } else if (charge >= Rules.CHARGE_MAX) {
                 charge = min(charge - Rules.CHARGE_MAX, Rules.CHARGE_MAX - 1)
                 ready = true
                 step(StepKind.CHARGE, "CHARGED!", onEnemy = false)
