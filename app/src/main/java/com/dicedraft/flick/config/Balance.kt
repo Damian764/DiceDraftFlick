@@ -421,11 +421,11 @@ object ZoneConfig {
         ),
         ZoneDef(
             "FROZEN CRYPT", listOf(EnemyId.GARGOYLE, EnemyId.SKELETON, EnemyId.WRAITH, EnemyId.REVENANT), EnemyId.WARDEN,
-            hp = 125, hpPerStep = 11, damageBonus = 7, bossHp = 330, gold = 22, bossGold = 80,
+            hp = 115, hpPerStep = 10, damageBonus = 6, bossHp = 290, gold = 22, bossGold = 80,
         ),
         ZoneDef(
             "EMBER DEPTHS", listOf(EnemyId.IMP, EnemyId.HOUND, EnemyId.PRIEST), EnemyId.DRAKE,
-            hp = 210, hpPerStep = 18, damageBonus = 14, bossHp = 620, gold = 26, bossGold = 120,
+            hp = 185, hpPerStep = 16, damageBonus = 12, bossHp = 440, gold = 26, bossGold = 120,
         ),
     )
 
