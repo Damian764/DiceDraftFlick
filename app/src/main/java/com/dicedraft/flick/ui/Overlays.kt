@@ -229,7 +229,7 @@ internal fun ColumnScope.RulesContent() {
         }
     }
     Text(
-        "Parry: Guard dice equal the hit. Dodge: (Evade total − speed) × ${Rules.EVADE_PERCENT_PER_PIP}%. " +
+        "Parry: Guard dice (plus Stone bonus) equal the hit. Dodge: (Evade total − speed) × ${Rules.EVADE_PERCENT_PER_PIP}%. " +
             "Flip: turns a tray die to its opposite face. A full Charge meter stuns, though never twice in a row. " +
             "Knucklebones: a number on his die joins your hand for one turn; a skull bites. Each throw adds a skull until the next fight or bite.",
         fontSize = 13.sp, color = Palette.parchment,

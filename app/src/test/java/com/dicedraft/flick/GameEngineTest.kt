@@ -231,13 +231,22 @@ class GameEngineTest {
     @Test fun specialDiceHaveEffects() {
         assertEquals(3, one(DieType.EMBER, 4, SlotType.ATTACK).end().enemy.burn)
         assertEquals(12, one(DieType.VAMPIRE, 4, SlotType.ATTACK, upgraded = false).copy(playerHp = 10).end().playerHp)
-        assertEquals(4, Combat.resolve(one(DieType.STONE, 3, SlotType.GUARD)).let { o ->
-            o.steps.first { it.kind == StepKind.GUARD }.playerShield - 3
+        assertEquals(7, Combat.slotPower(one(DieType.STONE, 3, SlotType.GUARD), SlotType.GUARD))
+        assertEquals(7, Combat.resolve(one(DieType.STONE, 3, SlotType.GUARD)).let { o ->
+            o.steps.first { it.kind == StepKind.GUARD }.playerShield
         })
         assertEquals(8, one(DieType.SPARK, 4, SlotType.CHARGE).end().charge)
         assertEquals(2, one(DieType.GILDED, 4, SlotType.ATTACK).end().gold)
         val gale = drafting(4).copy(dice = listOf(Die(0, DieType.GALE, 4))).put(0, SlotType.EVADE)
         assertEquals(60, Combat.dodgeChance(gale))
+    }
+
+    @Test fun stoneCountsTowardsTheParry() {
+        val base = drafting(4, 6, intent = Intent("HIT", 14))
+        val s = base.copy(dice = listOf(Die(0, DieType.STONE, 4), base.dice[1])).both(SlotType.GUARD)
+        assertEquals(14, Combat.preview(s).guard)
+        assertTrue(Combat.preview(s).parry)
+        assertEquals(100 - 7, s.end().enemy.hp)
     }
 
     @Test fun prismPairsWithAnything() {

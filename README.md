@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 75 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 76 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -24,7 +24,7 @@ it under Releases on each push to `main`. It also renders screenshots of the scr
 
 ## Rules where the brief left room
 - Attack, Guard and Charge hold 2 dice; Evade holds 2.
-- Parry: the Guard dice add up exactly to the incoming hit (after Frost).
+- Parry: the Guard dice, plus the Stone die bonus, add up exactly to the incoming hit (after Frost).
   Double Down does not change the parry sum.
 - One reroll per turn; Quick Hand adds one extra per combat. Reroll affects tray dice only.
 - "Lanes" have no rule in the brief, so they are not shown. A dodge avoids the whole attack.

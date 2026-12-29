@@ -85,6 +85,7 @@ object Combat {
         }
         if (slot == SlotType.ATTACK && dice.isNotEmpty()) total += attackBonus(state)
         if (slot == SlotType.CHARGE) total += effect(dice, DieType.SPARK)
+        if (slot == SlotType.GUARD) total += effect(dice, DieType.STONE)
         return total + when {
             slot == SlotType.ATTACK && combo == Combo.RUN -> Rules.ATTACK_RUN_BONUS
             slot == SlotType.CHARGE && combo == Combo.PAIR -> Rules.CHARGE_PAIR_BONUS
@@ -131,10 +132,10 @@ object Combat {
         return (margin * Rules.EVADE_PERCENT_PER_PIP + pair + hero + gale).coerceIn(0, Rules.EVADE_MAX_PERCENT)
     }
 
-    /** Parry compares the printed values of the Guard dice with the incoming hit. */
+    /** Parry compares the Guard dice, plus the Stone die bonus, with the incoming hit. */
     fun isParry(state: GameState): Boolean {
         val incoming = incomingDamage(state)
-        return !state.enemy.intent.unblockable && incoming > 0 && state.diceIn(SlotType.GUARD).sumOf { it.value } == incoming
+        return !state.enemy.intent.unblockable && incoming > 0 && state.diceIn(SlotType.GUARD).let { dice -> dice.sumOf { it.value } + effect(dice, DieType.STONE) } == incoming
     }
 
     /** [dodged] is the result of the dodge roll, which the engine makes. */
@@ -239,10 +240,9 @@ object Combat {
         }
 
         val guard = slotPower(state, SlotType.GUARD)
-        val stone = effect(state.diceIn(SlotType.GUARD), DieType.STONE)
         if (guard > 0) {
-            shield += guard + stone
-            step(StepKind.GUARD, "+${guard + stone} SHIELD", onEnemy = false)
+            shield += guard
+            step(StepKind.GUARD, "+$guard SHIELD", onEnemy = false)
             zap(guard * relic(state, RelicId.SHIELD_BASH) / 100, "BASH")
         }
         var guardCharge = 0
