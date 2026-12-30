@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 77 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 82 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -106,6 +106,13 @@ bites for 2 per skull; bosses have a little more HP.
 
 HOW TO PLAY in the menu is a guided fight of eight turns, one idea each (`engine/Tutorial.kt`).
 It runs on the real rules and never touches the saved run or unlocks.
+
+## Polish (0.17)
+
+The game is in English and Polish. It follows the phone's language, and Settings can force
+either one. All Polish wording is in `engine/Polish.kt`, keyed by the English line, so it can be
+corrected in one place; `PolishTest` fails when a line has no translation. The pixel font had no
+Polish letters apart from ó, so `tools/polish_font.py` draws them on its own pixel grid.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

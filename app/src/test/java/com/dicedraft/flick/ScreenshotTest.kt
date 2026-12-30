@@ -1,5 +1,7 @@
 package com.dicedraft.flick
 
+import com.dicedraft.flick.engine.Settings
+import com.dicedraft.flick.engine.Lang
 import android.app.Application
 import android.os.Looper
 import java.time.Duration
@@ -24,6 +26,7 @@ import com.dicedraft.flick.ui.GameScreen
 import com.dicedraft.flick.ui.theme.DiceDraftTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +40,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
+
+    @After fun english() { Lang.polish = false }
+
+    private fun polish() = sample().copy(settings = Settings(language = "pl"))
 
     private fun capture(name: String, state: GameState, then: () -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -308,6 +315,52 @@ class ScreenshotTest {
 
     private fun GameState.put(id: Int, slot: SlotType) =
         GameEngine.reduce(this, Action.Assign(id, slot)).state
+
+    // The same screens in Polish, mostly on the narrow phone where long words would not fit.
+    private fun polishCapture(name: String, state: GameState, then: () -> Unit = {}) {
+        Lang.polish = true
+        capture(name, state, then)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishFight() = polishCapture("49-pl-fight-small", drafting().put(0, SlotType.ATTACK).put(1, SlotType.GUARD))
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishShop() = polishCapture("50-pl-shop-small", shopping())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishRunEnd() = polishCapture("51-pl-run-end-small", fallen())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishBones() = polishCapture("52-pl-bones-small", gambling())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishAnvil() = polishCapture("53-pl-anvil-small", forged().copy(phase = Phase.ANVIL, anvil = Work.REFORGE))
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishEvent() = polishCapture("54-pl-event-small", drafting().copy(phase = Phase.EVENT, event = EventId.GAMBLER, gold = 40))
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishMenu() = menu("55-pl-menu-small", polish())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishSettings() = menu("56-pl-settings-small", polish()) { tap("USTAWIENIA") }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishCodex() = menu("57-pl-codex-small", polish()) { tap("KODEKS") }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishNewRun() = menu("58-pl-new-run-small", polish()) { tap("NOWA WYPRAWA") }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishTutorial() {
+        Lang.phonePolish = true
+        try {
+            tutorial("59-pl-tutorial-small") { viewModel -> compose.runOnUiThread { viewModel.endTurn() } }
+        } finally {
+            Lang.phonePolish = false
+        }
+    }
 
     @Test fun start() = capture("1-start", drafting())
 

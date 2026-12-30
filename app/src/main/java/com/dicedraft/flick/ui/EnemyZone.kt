@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -43,8 +44,8 @@ fun HpBar(hp: Int, max: Int, shield: Int, modifier: Modifier = Modifier, loss: I
             Box(bar.fillMaxWidth(if (loss > 0) kept else fraction).background(Palette.blood))
             Text(
                 when {
-                    loss <= 0 -> "HP $hp / $max"
-                    after == 0 -> "HP $hp → LETHAL"
+                    loss <= 0 -> tr("HP %s / %s", hp, max)
+                    after == 0 -> tr("HP %s → LETHAL", hp)
                     else -> "HP $hp → $after"
                 },
                 fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color.White,
@@ -98,32 +99,32 @@ private fun IntentPanel(game: GameState, preview: Preview) {
         }
         Column {
             Text(
-                if (game.enemyStunned) "STUNNED" else intent.name,
+                if (game.enemyStunned) tr("STUNNED") else tr(intent.name),
                 fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, color = Color.White,
             )
             when {
-                game.enemyStunned -> Chip("HEAVY STRIKE READY", tint)
+                game.enemyStunned -> Chip(tr("HEAVY STRIKE READY"), tint)
                 windUp -> {
                     // How close the drafted dice are to cancelling the big hit.
                     val done = preview.damageDealt >= intent.interrupt
                     Text(
-                        if (done) "WILL INTERRUPT" else "INTERRUPT: ${preview.damageDealt} / ${intent.interrupt}",
+                        if (done) tr("WILL INTERRUPT") else tr("INTERRUPT: %s / %s", preview.damageDealt, intent.interrupt),
                         fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = tint,
                     )
-                    if (intent.heal > 0) Text("or it heals ${intent.heal}", fontSize = 10.sp, lineHeight = 12.sp, color = Color.White)
+                    if (intent.heal > 0) Text(tr("or it heals %s", intent.heal), fontSize = 10.sp, lineHeight = 12.sp, color = Color.White)
                     Box(Modifier.width(120.dp).height(5.dp).background(Color(0x55FFFFFF))) {
                         val f = (preview.damageDealt.toFloat() / intent.interrupt).coerceIn(0f, 1f)
                         Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(tint))
                     }
                 }
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (intent.unblockable) Chip("UNBLOCKABLE", tint)
-                    if (intent.undodgeable) Chip("NO DODGE", tint) else Chip("SPEED ${intent.speed}", Palette.gold)
-                    if (intent.shield > 0) Chip("+${intent.shield} SHIELD", Palette.shield)
-                    if (intent.hex == Hex.LOCK_SLOT) Chip("LOCKS ${game.lockedSlot?.title}", Palette.charge)
-                    if (intent.hex == Hex.FLIP_DIE) Chip("FLIPS A DIE", Palette.charge)
-                    if (intent.hex == Hex.STEAL_DIE) Chip("STEALS A DIE", Palette.charge)
-                    if (intent.hex == Hex.CHILL) Chip("CHILLS A DIE", Palette.shield)
+                    if (intent.unblockable) Chip(tr("UNBLOCKABLE"), tint)
+                    if (intent.undodgeable) Chip(tr("NO DODGE"), tint) else Chip(tr("SPEED %s", intent.speed), Palette.gold)
+                    if (intent.shield > 0) Chip(tr("+%s SHIELD", intent.shield), Palette.shield)
+                    if (intent.hex == Hex.LOCK_SLOT) Chip(tr("LOCKS %s", game.lockedSlot?.let { tr(it.title) }), Palette.charge)
+                    if (intent.hex == Hex.FLIP_DIE) Chip(tr("FLIPS A DIE"), Palette.charge)
+                    if (intent.hex == Hex.STEAL_DIE) Chip(tr("STEALS A DIE"), Palette.charge)
+                    if (intent.hex == Hex.CHILL) Chip(tr("CHILLS A DIE"), Palette.shield)
                 }
             }
         }
@@ -133,12 +134,12 @@ private fun IntentPanel(game: GameState, preview: Preview) {
 private fun nextText(game: GameState): String {
     val next = GameEngine.nextIntent(game)
     val detail = when {
-        next.interrupt > 0 -> "winds up"
-        next.unblockable -> "${next.damage} unblockable"
-        next.undodgeable -> "${next.damage}, no dodge"
-        else -> "${next.damage} dmg"
+        next.interrupt > 0 -> tr("winds up")
+        next.unblockable -> tr("%s unblockable", next.damage)
+        next.undodgeable -> tr("%s, no dodge", next.damage)
+        else -> tr("%s dmg", next.damage)
     }
-    return "Next: ${next.name} · $detail"
+    return tr("Next: %s · %s", tr(next.name), detail)
 }
 
 @Composable
@@ -177,12 +178,12 @@ fun EnemyZone(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val title = when {
-                game.elite -> "ELITE"
-                enemy.id == ZoneConfig.of(game.zone).boss -> "BOSS"
+                game.elite -> tr("ELITE")
+                enemy.id == ZoneConfig.of(game.zone).boss -> tr("BOSS")
                 else -> ""
             }
             Text(
-                if (title.isEmpty()) enemy.name else "$title · ${enemy.name}",
+                if (title.isEmpty()) tr(enemy.name) else "$title · ${tr(enemy.name)}",
                 fontSize = 15.sp, fontWeight = FontWeight.Black, color = Palette.parchment,
             )
             HpBar(
@@ -192,18 +193,18 @@ fun EnemyZone(
             Spacer(Modifier.height(4.dp))
             IntentPanel(game, preview)
             if (enemy.burn > 0) {
-                Text("BURNING ${enemy.burn}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A1F))
+                Text(tr("BURNING %s", enemy.burn), fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A1F))
             }
             if (showNext) Text(nextText(game), fontSize = 11.sp, color = Color(0xB3F4EBD8))
             val def = EnemyConfig.all.getValue(enemy.id)
             if (def.rule.isNotEmpty()) {
                 Text(
-                    def.rule, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A5A),
+                    tr(def.rule), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A5A),
                 )
             }
             if (enemy.id == EnemyId.GARGOYLE || enemy.id == EnemyId.THORNBACK) {
                 Text(
-                    def.trait,
+                    tr(def.trait),
                     fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.gold,
                 )
             }

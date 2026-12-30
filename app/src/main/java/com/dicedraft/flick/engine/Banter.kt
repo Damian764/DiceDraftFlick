@@ -46,34 +46,34 @@ object Banter {
 
     fun line(moment: Moment, pick: Int): String {
         val set = lines.getValue(moment)
-        return set[Math.floorMod(pick, set.size)]
+        return tr(set[Math.floorMod(pick, set.size)])
     }
 
-    fun boss(id: EnemyId): String? = bosses[id]
+    fun boss(id: EnemyId): String? = bosses[id]?.let { tr(it) }
 
     /** The first thing he says in a run, shaped by how the last one went. */
     fun greeting(progress: Progress, game: GameState): String {
         val last = progress.history.firstOrNull()
         return when {
-            game.daily.isNotEmpty() -> "Daily table. Everyone gets the same cards. Well, dice."
+            game.daily.isNotEmpty() -> tr("Daily table. Everyone gets the same cards. Well, dice.")
             last == null ->
-                "Psst. I'm Knucklebones. Flick my die: numbers join your hand. The skull bites."
-            last.outcome == RunOutcome.WON -> "You again, champion? Let's make it interesting."
-            last.outcome == RunOutcome.ABANDONED -> "Walked away from the last table, did we?"
-            last.enemy == EnemyId.THORNBACK -> "Back already? The Golem sends his regards."
-            last.enemy == EnemyId.WARDEN -> "The Warden got you. He gets everyone once."
-            last.enemy == EnemyId.DRAKE -> "So close last time. I could taste my own thumbs."
-            last.fight <= 3 -> "That was quick. New rule: try not dying."
-            else -> "Dead, and then not. Welcome to my world."
+                tr("Psst. I'm Knucklebones. Flick my die: numbers join your hand. The skull bites.")
+            last.outcome == RunOutcome.WON -> tr("You again, champion? Let's make it interesting.")
+            last.outcome == RunOutcome.ABANDONED -> tr("Walked away from the last table, did we?")
+            last.enemy == EnemyId.THORNBACK -> tr("Back already? The Golem sends his regards.")
+            last.enemy == EnemyId.WARDEN -> tr("The Warden got you. He gets everyone once.")
+            last.enemy == EnemyId.DRAKE -> tr("So close last time. I could taste my own thumbs.")
+            last.fight <= 3 -> tr("That was quick. New rule: try not dying.")
+            else -> tr("Dead, and then not. Welcome to my world.")
         }
     }
 
     /** His verdict when the run ends. */
     fun farewell(game: GameState): String = when {
-        game.victory -> "You did it. I'm owed a body. We'll discuss it next run."
-        game.bites >= 4 -> "For the record, I only bit you because you kept asking."
-        game.throws == 0 -> "You never once threw me. And look how that went."
-        game.enemy.hp * 4 <= game.enemy.maxHp -> "One more throw would have done it. Probably."
-        else -> "Again. The odds owe you one."
+        game.victory -> tr("You did it. I'm owed a body. We'll discuss it next run.")
+        game.bites >= 4 -> tr("For the record, I only bit you because you kept asking.")
+        game.throws == 0 -> tr("You never once threw me. And look how that went.")
+        game.enemy.hp * 4 <= game.enemy.maxHp -> tr("One more throw would have done it. Probably.")
+        else -> tr("Again. The odds owe you one.")
     }
 }

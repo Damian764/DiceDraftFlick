@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -106,16 +107,16 @@ fun BoneStrip(game: GameState, onThrow: () -> Unit, modifier: Modifier = Modifie
         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
             Text(
                 when {
-                    game.bitten -> "BITTEN. Next turn."
-                    open -> "THROW THE BONE"
-                    game.playerHp <= bite -> "NOT ENOUGH BLOOD"
-                    else -> "BONES SPENT"
+                    game.bitten -> tr("BITTEN. Next turn.")
+                    open -> tr("THROW THE BONE")
+                    game.playerHp <= bite -> tr("NOT ENOUGH BLOOD")
+                    else -> tr("BONES SPENT")
                 },
                 fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Black,
                 color = if (open) Palette.parchment else Palette.parchment.copy(alpha = 0.55f),
             )
             Text(
-                "Skull bites ${bite} HP" + if (game.hunger > 1) " · numbers +${game.hunger - 1}" else "",
+                tr("Skull bites %s HP", bite) + if (game.hunger > 1) tr(" · numbers +%s", game.hunger - 1) else "",
                 fontSize = 11.sp, lineHeight = 13.sp, color = Palette.parchment.copy(alpha = 0.75f),
             )
         }
@@ -182,18 +183,18 @@ fun TossOverlay(toss: Toss, fast: Boolean, onDone: (Toss) -> Unit) {
         Spacer(Modifier.height(24.dp))
         Text(
             when {
-                !landed -> "${toss.hunger} IN 6..."
-                toss.face == null -> "SNAP! -${toss.bite} HP"
-                else -> "+${toss.face} DIE"
+                !landed -> tr("%s IN 6...", toss.hunger)
+                toss.face == null -> tr("SNAP! -%s HP", toss.bite)
+                else -> tr("+%s DIE", toss.face)
             },
             style = loud(44, if (bitten) Color(0xFFFF5A4A) else Palette.gold),
         )
         Text(
             when {
                 !landed -> ""
-                toss.face == null -> "This turn's bones are gone."
-                toss.hunger < Rules.HUNGER_MAX -> "Place it. The die grows hungrier."
-                else -> "Place it, you lunatic."
+                toss.face == null -> tr("This turn's bones are gone.")
+                toss.hunger < Rules.HUNGER_MAX -> tr("Place it. The die grows hungrier.")
+                else -> tr("Place it, you lunatic.")
             },
             fontSize = 14.sp, color = Palette.parchment, textAlign = TextAlign.Center,
         )

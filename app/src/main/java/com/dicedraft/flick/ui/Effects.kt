@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -184,6 +185,6 @@ fun TipCard(text: String, modifier: Modifier, onDismiss: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(text, fontSize = 13.sp, lineHeight = 15.sp, color = Palette.parchment, textAlign = TextAlign.Center)
-        Text("tap to close", fontSize = 10.sp, color = Palette.gold)
+        Text(tr("tap to close"), fontSize = 10.sp, color = Palette.gold)
     }
 }

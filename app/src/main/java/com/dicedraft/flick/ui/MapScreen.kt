@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,11 +56,11 @@ private fun colorOf(kind: NodeKind) = when (kind) {
 }
 
 private fun symbolOf(kind: NodeKind) = when (kind) {
-    NodeKind.REST -> "REST"
-    NodeKind.TRAIN -> "TRAIN"
-    NodeKind.SHOP -> "SHOP"
-    NodeKind.TREASURE -> "LOOT"
-    NodeKind.FORGE -> "FORGE"
+    NodeKind.REST -> tr("REST")
+    NodeKind.TRAIN -> tr("TRAIN")
+    NodeKind.SHOP -> tr("SHOP")
+    NodeKind.TREASURE -> tr("LOOT")
+    NodeKind.FORGE -> tr("FORGE")
     NodeKind.EVENT -> "?"
     else -> null
 }
@@ -67,16 +68,16 @@ private fun symbolOf(kind: NodeKind) = when (kind) {
 private fun describe(node: MapNode, game: GameState): Pair<String, String> {
     val enemy = EnemyConfig.all.getValue(node.enemy)
     return when (node.kind) {
-        NodeKind.FIGHT -> enemy.name to enemy.trait
-        NodeKind.ELITE -> "ELITE ${enemy.name}" to
-            "${enemy.trait} A bit tougher. More gold, +${Rules.ELITE_MAX_HP_REWARD} max HP, rare relic."
-        NodeKind.BOSS -> "BOSS: ${enemy.name}" to enemy.trait
-        NodeKind.REST -> "Rest" to "Heal ${Rules.REST_HEAL} HP."
-        NodeKind.TRAIN -> "Train" to "+1 Flip in every fight from now on."
-        NodeKind.SHOP -> "Shop" to "Relics for sale. You have ${game.gold} gold."
-        NodeKind.FORGE -> "Forge" to "Upgrade a die or a relic."
-        NodeKind.EVENT -> "Unknown" to "Something is waiting. It may help, or it may cost you."
-        NodeKind.TREASURE -> "Treasure" to "+${Rules.TREASURE_GOLD} gold and heal ${Rules.TREASURE_HEAL}."
+        NodeKind.FIGHT -> tr(enemy.name) to tr(enemy.trait)
+        NodeKind.ELITE -> tr("ELITE %s", tr(enemy.name)) to
+            tr("%s A bit tougher. More gold, +%s max HP, rare relic.", tr(enemy.trait), Rules.ELITE_MAX_HP_REWARD)
+        NodeKind.BOSS -> tr("BOSS: %s", tr(enemy.name)) to tr(enemy.trait)
+        NodeKind.REST -> tr("Rest") to tr("Heal %s HP.", Rules.REST_HEAL)
+        NodeKind.TRAIN -> tr("Train") to tr("+1 Flip in every fight from now on.")
+        NodeKind.SHOP -> tr("Shop") to tr("Relics for sale. You have %s gold.", game.gold)
+        NodeKind.FORGE -> tr("Forge") to tr("Upgrade a die or a relic.")
+        NodeKind.EVENT -> tr("Unknown") to tr("Something is waiting. It may help, or it may cost you.")
+        NodeKind.TREASURE -> tr("Treasure") to tr("+%s gold and heal %s.", Rules.TREASURE_GOLD, Rules.TREASURE_HEAL)
     }
 }
 
@@ -134,15 +135,15 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
 }
 
 private fun levelText(level: Int) = when (level) {
-    0 -> "Normal"
-    1 -> "Enemies have more HP"
-    2 -> "More HP and damage"
-    3 -> "Also no healing after fights, -1 Flip"
-    4 -> "Also shops charge more"
-    5 -> "Also bosses have more HP"
-    6 -> "Also you start with less HP"
-    7 -> "Also enemies raise more Shield"
-    else -> "Everything, and enemies hit harder still"
+    0 -> tr("Normal")
+    1 -> tr("Enemies have more HP")
+    2 -> tr("More HP and damage")
+    3 -> tr("Also no healing after fights, -1 Flip")
+    4 -> tr("Also shops charge more")
+    5 -> tr("Also bosses have more HP")
+    6 -> tr("Also you start with less HP")
+    7 -> tr("Also enemies raise more Shield")
+    else -> tr("Everything, and enemies hit harder still")
 }
 
 /** Seed of this run, and starting another one. [confirm] guards a run in progress. */
@@ -158,9 +159,9 @@ fun SeedPanel(game: GameState, progress: Progress, confirm: Boolean, onNewRun: (
     var copied by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("SEED  $seed", fontWeight = FontWeight.Black, color = Palette.parchment, modifier = Modifier.weight(1f))
+            Text(tr("SEED  %s", seed), fontWeight = FontWeight.Black, color = Palette.parchment, modifier = Modifier.weight(1f))
             OutlinedButton(shape = PixelShape(), onClick = { clipboard.setText(AnnotatedString(seed)); copied = true }) {
-                Text(if (copied) "COPIED" else "COPY")
+                Text(if (copied) tr("COPIED") else tr("COPY"))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -176,35 +177,35 @@ fun SeedPanel(game: GameState, progress: Progress, confirm: Boolean, onNewRun: (
                 ) {
                     HeroArt(Modifier.size(56.dp).alpha(if (open) 1f else 0.25f), id, animate = false)
                     Text(
-                        if (open) HeroConfig.all.getValue(id).title else "LOCKED", fontSize = 12.sp,
+                        if (open) tr(HeroConfig.all.getValue(id).title) else tr("LOCKED"), fontSize = 12.sp,
                         fontWeight = FontWeight.Black, color = Palette.parchment, maxLines = 1,
                     )
                 }
             }
         }
         val picked = HeroConfig.all.getValue(hero)
-        Text("${picked.hp} HP. ${picked.description}", fontSize = 12.sp, color = Palette.parchment)
+        Text(tr("%s HP. %s", picked.hp, tr(picked.description)), fontSize = 12.sp, color = Palette.parchment)
         Unlock.entries.filter { it.hero != null && !progress.isOpen(it) }.forEach {
             Text(
-                "${HeroConfig.all.getValue(it.hero!!).title}: ${it.requirement}",
+                "${tr(HeroConfig.all.getValue(it.hero!!).title)}: ${tr(it.requirement)}",
                 fontSize = 11.sp, color = Palette.parchment.copy(alpha = 0.6f),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(shape = PixelShape(), onClick = { level--; armed = false }, enabled = level > 0) { Text("-") }
             Text(
-                "LEVEL $level: ${levelText(level)}", fontSize = 12.sp, color = Palette.gold,
+                tr("LEVEL %s: %s", level, levelText(level)), fontSize = 12.sp, color = Palette.gold,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
             )
             OutlinedButton(shape = PixelShape(), onClick = { level++; armed = false }, enabled = level < unlocked) { Text("+") }
         }
         if (unlocked < Rules.MAX_LEVEL) {
-            Text("Win a run to unlock the next level.", fontSize = 11.sp, color = Palette.parchment.copy(alpha = 0.6f))
+            Text(tr("Win a run to unlock the next level."), fontSize = 11.sp, color = Palette.parchment.copy(alpha = 0.6f))
         }
         OutlinedTextField(
             value = typed,
             onValueChange = { typed = Seeds.clean(it); armed = false },
-            label = { Text("Seed (blank = random)") },
+            label = { Text(tr("Seed (blank = random)")) },
             singleLine = true,
             shape = PixelShape(),
             modifier = Modifier.fillMaxWidth(),
@@ -215,9 +216,9 @@ fun SeedPanel(game: GameState, progress: Progress, confirm: Boolean, onNewRun: (
         ) {
             Text(
                 when {
-                    armed -> "TAP AGAIN TO ABANDON THIS RUN"
-                    typed.isEmpty() -> "NEW RANDOM RUN"
-                    else -> "PLAY SEED $typed"
+                    armed -> tr("TAP AGAIN TO ABANDON THIS RUN")
+                    typed.isEmpty() -> tr("NEW RANDOM RUN")
+                    else -> tr("PLAY SEED %s", typed)
                 },
                 fontWeight = FontWeight.Black,
             )
@@ -249,11 +250,11 @@ fun MapOverlay(
     var seeds by remember { mutableStateOf(false) }
     val choosing = game.phase == Phase.PATH
     Text(
-        "ZONE ${game.zone + 1}: ${ZoneConfig.of(game.zone).title}",
+        tr("ZONE %s: %s", game.zone + 1, tr(ZoneConfig.of(game.zone).title)),
         fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold,
     )
     Text(
-        "HP ${game.playerHp}/${game.playerMaxHp} · Gold ${game.gold} · Seed ${game.seed}",
+        tr("HP %s/%s · Gold %s · Seed %s", game.playerHp, game.playerMaxHp, game.gold, game.seed),
         fontSize = 12.sp, color = Palette.parchment,
     )
     if (seeds) {
@@ -263,7 +264,7 @@ fun MapOverlay(
         ) {
             SeedPanel(game, progress, confirm = true, onNewRun = onNewRun)
         }
-        OutlinedButton(shape = PixelShape(), onClick = { seeds = false }, modifier = Modifier.fillMaxWidth()) { Text("BACK TO THE MAP") }
+        OutlinedButton(shape = PixelShape(), onClick = { seeds = false }, modifier = Modifier.fillMaxWidth()) { Text(tr("BACK TO THE MAP")) }
     } else {
         RunMap(game, selected, Modifier.weight(1f)) { selected = it }
 
@@ -275,7 +276,7 @@ fun MapOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (node == null) {
-                Text("Tap a node to see what is there.", fontSize = 13.sp, color = Palette.parchment)
+                Text(tr("Tap a node to see what is there."), fontSize = 13.sp, color = Palette.parchment)
             } else {
                 val (title, detail) = describe(node, game)
                 Text(title, fontWeight = FontWeight.Black, color = colorOf(node.kind))
@@ -287,14 +288,14 @@ fun MapOverlay(
                 shape = PixelShape(), onClick = { onPick(index) },
                 enabled = node != null && index >= 0,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-            ) { Text("GO", fontWeight = FontWeight.Black) }
+            ) { Text(tr("GO"), fontWeight = FontWeight.Black) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(shape = PixelShape(), onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text("HERO / NEW RUN") }
+            OutlinedButton(shape = PixelShape(), onClick = { seeds = true }, modifier = Modifier.weight(1f)) { Text(tr("HERO / NEW RUN")) }
             if (onClose != null) {
-                OutlinedButton(shape = PixelShape(), onClick = onClose, modifier = Modifier.weight(1f)) { Text("CLOSE MAP") }
+                OutlinedButton(shape = PixelShape(), onClick = onClose, modifier = Modifier.weight(1f)) { Text(tr("CLOSE MAP")) }
             } else {
-                OutlinedButton(shape = PixelShape(), onClick = onMenu, modifier = Modifier.weight(1f)) { Text("MAIN MENU") }
+                OutlinedButton(shape = PixelShape(), onClick = onMenu, modifier = Modifier.weight(1f)) { Text(tr("MAIN MENU")) }
             }
         }
     }

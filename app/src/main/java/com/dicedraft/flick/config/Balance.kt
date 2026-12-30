@@ -1,5 +1,6 @@
 package com.dicedraft.flick.config
 
+import com.dicedraft.flick.engine.tr
 import com.dicedraft.flick.model.DieType
 import com.dicedraft.flick.model.EnemyId
 import com.dicedraft.flick.model.HeroId
@@ -103,24 +104,24 @@ object DiceConfig {
 
     /** An upgraded die also counts +1. */
     val all: Map<DieType, DieDef> = mapOf(
-        DieType.STANDARD to DieDef(d6) { "A plain die." },
-        DieType.HEAVY to DieDef(listOf(2, 4, 4, 4, 6, 6)) { "Only even faces." },
-        DieType.SWINGY to DieDef(listOf(1, 1, 1, 6, 6, 6)) { "Very low or very high." },
-        DieType.FROST to DieDef(d6) { "In any slot, cuts the enemy hit by half its value." },
-        DieType.EMBER to DieDef(d6, 3, 4) { "In Attack, adds $it Burn." },
-        DieType.VAMPIRE to DieDef(listOf(1, 2, 2, 3, 4, 5), 2, 3) { "In Attack, heals $it." },
-        DieType.STONE to DieDef(listOf(3, 3, 3, 4, 4, 4), 4, 6) { "In Guard, +$it extra Shield." },
-        DieType.GALE to DieDef(d6, 20, 30) { "In Evade, +$it% dodge." },
-        DieType.SPARK to DieDef(d6, 4, 6) { "In Charge, +$it extra Charge." },
-        DieType.GILDED to DieDef(d6, 2, 4) { "In any slot, earns $it gold." },
-        DieType.PRISM to DieDef(d6) { "Makes a pair with any die beside it." },
-        DieType.BONE to DieDef(d6) { "Knucklebones' gift. Gone at the end of the turn." },
+        DieType.STANDARD to DieDef(d6) { tr("A plain die.") },
+        DieType.HEAVY to DieDef(listOf(2, 4, 4, 4, 6, 6)) { tr("Only even faces.") },
+        DieType.SWINGY to DieDef(listOf(1, 1, 1, 6, 6, 6)) { tr("Very low or very high.") },
+        DieType.FROST to DieDef(d6) { tr("In any slot, cuts the enemy hit by half its value.") },
+        DieType.EMBER to DieDef(d6, 3, 4) { tr("In Attack, adds %s Burn.", it) },
+        DieType.VAMPIRE to DieDef(listOf(1, 2, 2, 3, 4, 5), 2, 3) { tr("In Attack, heals %s.", it) },
+        DieType.STONE to DieDef(listOf(3, 3, 3, 4, 4, 4), 4, 6) { tr("In Guard, +%s extra Shield.", it) },
+        DieType.GALE to DieDef(d6, 20, 30) { tr("In Evade, +%s%% dodge.", it) },
+        DieType.SPARK to DieDef(d6, 4, 6) { tr("In Charge, +%s extra Charge.", it) },
+        DieType.GILDED to DieDef(d6, 2, 4) { tr("In any slot, earns %s gold.", it) },
+        DieType.PRISM to DieDef(d6) { tr("Makes a pair with any die beside it.") },
+        DieType.BONE to DieDef(d6) { tr("Knucklebones' gift. Gone at the end of the turn.") },
     )
     val faces: Map<DieType, List<Int>> = all.mapValues { it.value.faces }
 
     fun description(type: DieType, upgraded: Boolean): String {
         val def = all.getValue(type)
-        return def.text(def.effect(upgraded)) + if (upgraded) " Counts +1." else ""
+        return def.text(def.effect(upgraded)) + if (upgraded) tr(" Counts +1.") else ""
     }
 }
 
@@ -137,16 +138,16 @@ data class RelicDef(
 }
 
 object AnvilConfig {
-    fun title(work: Work) = if (work == Work.REFORGE) "REFORGE" else "${work.name} STAMP"
+    fun title(work: Work) = if (work == Work.REFORGE) tr("REFORGE") else tr("STAMP: %s", tr(work.name))
 
     fun description(work: Work) = when (work) {
-        Work.REFORGE -> "Turn a low face into a ${Rules.REFORGE_TO}, or raise a high one by 1."
-        Work.EMBER -> "Placing this face adds ${Rules.STAMP_BURN} Burn."
-        Work.COIN -> "Placing this face earns ${Rules.STAMP_GOLD} gold."
-        Work.WARD -> "Placing this face gives ${Rules.STAMP_SHIELD} Shield."
-        Work.MEND -> "Placing this face heals ${Rules.STAMP_HEAL}."
-        Work.SPARK -> "Placing this face adds ${Rules.STAMP_CHARGE} Charge."
-        Work.ECHO -> "This face counts twice in its slot."
+        Work.REFORGE -> tr("Turn a low face into a %s, or raise a high one by 1.", Rules.REFORGE_TO)
+        Work.EMBER -> tr("Placing this face adds %s Burn.", Rules.STAMP_BURN)
+        Work.COIN -> tr("Placing this face earns %s gold.", Rules.STAMP_GOLD)
+        Work.WARD -> tr("Placing this face gives %s Shield.", Rules.STAMP_SHIELD)
+        Work.MEND -> tr("Placing this face heals %s.", Rules.STAMP_HEAL)
+        Work.SPARK -> tr("Placing this face adds %s Charge.", Rules.STAMP_CHARGE)
+        Work.ECHO -> tr("This face counts twice in its slot.")
     }
 }
 
@@ -160,37 +161,38 @@ object RelicConfig {
     private fun epic(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.EPIC, value, up, text)
 
     val all: Map<RelicId, RelicDef> = mapOf(
-        RelicId.LOADED_EDGE to common("Loaded Edge", 2, 3) { "Your lowest die gets +$it each roll." },
-        RelicId.MOMENTUM to common("Momentum", 5, 10) { "Unused Shield carries over (max $it)." },
+        RelicId.LOADED_EDGE to common("Loaded Edge", 2, 3) { tr("Your lowest die gets +%s each roll.", it) },
+        RelicId.MOMENTUM to common("Momentum", 5, 10) { tr("Unused Shield carries over (max %s).", it) },
         RelicId.DOUBLE_DOWN to epic("Double Down", 3, 6) {
-            "A pair in one slot gets +$it."
+            tr("A pair in one slot gets +%s.", it)
         },
-        RelicId.QUICK_HAND to rare("Quick Hand", 1, 2) { "+$it Reroll per combat." },
-        RelicId.SPIKED_SHIELD to rare("Spiked Shield", 130, 200) { "Parry reflects $it% instead of 50%." },
-        RelicId.HEAVY_METAL to rare("Heavy Metal", 2, 4) { "Attack dice of 5+ deal +$it." },
-        RelicId.RIPOSTE to common("Riposte", 8, 12) { "A Parry adds $it Charge." },
-        RelicId.EMBERS to rare("Embers", 3, 5) { "An Attack pair sets $it Burn, which stacks." },
-        RelicId.TRICKSTER to common("Trickster", 5, 8) { "Each Flip deals $it damage." },
-        RelicId.LEECH to common("Leech Blade", 3, 6) { "An Attack run heals $it." },
-        RelicId.SHIELD_BASH to epic("Shield Bash", 50, 100) { "Guard also deals $it% of its total as damage." },
-        RelicId.ACROBAT to common("Acrobat", 12, 18) { "A successful dodge deals $it damage." },
-        RelicId.CAPACITOR to common("Capacitor", 10, 18) { "Heavy Strike deals +$it." },
-        RelicId.LUCKY_SIX to common("Lucky Six", 2, 4) { "Each placed 6 or higher adds $it Charge." },
-        RelicId.SNAKE_EYES to common("Snake Eyes", 6, 10) { "Each placed die showing 1 deals $it damage." },
-        RelicId.VITALITY to rare("Vitality", 10, 18) { "+$it max HP." },
-        RelicId.GOLD_TOOTH to rare("Gold Tooth", 12, 20) { "+$it gold for every fight won." },
-        RelicId.OPENING_MOVE to common("Opening Move", 12, 18) { "Attack +$it on the first turn." },
-        RelicId.BLOOD_PACT to rare("Blood Pact", 6, 9) { "Attack +$it below half HP." },
-        RelicId.IRON_WILL to common("Iron Will", 6, 10) { "A Guard pair adds $it Charge." },
-        RelicId.TWINS to common("Twin Fangs", 5, 9) { "Every pair also deals $it damage." },
+        RelicId.QUICK_HAND to rare("Quick Hand", 1, 2) { tr("+%s Reroll per combat.", it) },
+        RelicId.SPIKED_SHIELD to rare("Spiked Shield", 130, 200) { tr("Parry reflects %s%% instead of 50%%.", it) },
+        RelicId.HEAVY_METAL to rare("Heavy Metal", 2, 4) { tr("Attack dice of 5+ deal +%s.", it) },
+        RelicId.RIPOSTE to common("Riposte", 8, 12) { tr("A Parry adds %s Charge.", it) },
+        RelicId.EMBERS to rare("Embers", 3, 5) { tr("An Attack pair sets %s Burn, which stacks.", it) },
+        RelicId.TRICKSTER to common("Trickster", 5, 8) { tr("Each Flip deals %s damage.", it) },
+        RelicId.LEECH to common("Leech Blade", 3, 6) { tr("An Attack run heals %s.", it) },
+        RelicId.SHIELD_BASH to epic("Shield Bash", 50, 100) { tr("Guard also deals %s%% of its total as damage.", it) },
+        RelicId.ACROBAT to common("Acrobat", 12, 18) { tr("A successful dodge deals %s damage.", it) },
+        RelicId.CAPACITOR to common("Capacitor", 10, 18) { tr("Heavy Strike deals +%s.", it) },
+        RelicId.LUCKY_SIX to common("Lucky Six", 2, 4) { tr("Each placed 6 or higher adds %s Charge.", it) },
+        RelicId.SNAKE_EYES to common("Snake Eyes", 6, 10) { tr("Each placed die showing 1 deals %s damage.", it) },
+        RelicId.VITALITY to rare("Vitality", 10, 18) { tr("+%s max HP.", it) },
+        RelicId.GOLD_TOOTH to rare("Gold Tooth", 12, 20) { tr("+%s gold for every fight won.", it) },
+        RelicId.OPENING_MOVE to common("Opening Move", 12, 18) { tr("Attack +%s on the first turn.", it) },
+        RelicId.BLOOD_PACT to rare("Blood Pact", 6, 9) { tr("Attack +%s below half HP.", it) },
+        RelicId.IRON_WILL to common("Iron Will", 6, 10) { tr("A Guard pair adds %s Charge.", it) },
+        RelicId.TWINS to common("Twin Fangs", 5, 9) { tr("Every pair also deals %s damage.", it) },
         RelicId.GEMINI to epic("Gemini Charm", 0, 1) {
-            "A roll with no pair: your lowest die copies another" + if (it > 0) ", with +$it." else "."
+            if (it > 0) tr("A roll with no pair: your lowest die copies another, with +%s.", it)
+            else tr("A roll with no pair: your lowest die copies another.")
         },
-        RelicId.MAKERS_MARK to rare("Maker's Mark", 2, 3) { "Stamped faces count +$it." },
-        RelicId.SOUL_ANVIL to common("Soul Anvil", 6, 9) { "Each placed stamped face deals $it damage." },
-        RelicId.SECOND_NATURE to common("Second Nature", 2, 3) { "A flipped die gets +$it." },
-        RelicId.FULL_HOUSE to rare("Full House", 14, 24) { "Two combos in one turn deal $it damage." },
-        RelicId.MISER to rare("Miser's Edge", 5, 9) { "Attack +1 per 25 gold held, up to +$it." },
+        RelicId.MAKERS_MARK to rare("Maker's Mark", 2, 3) { tr("Stamped faces count +%s.", it) },
+        RelicId.SOUL_ANVIL to common("Soul Anvil", 6, 9) { tr("Each placed stamped face deals %s damage.", it) },
+        RelicId.SECOND_NATURE to common("Second Nature", 2, 3) { tr("A flipped die gets +%s.", it) },
+        RelicId.FULL_HOUSE to rare("Full House", 14, 24) { tr("Two combos in one turn deal %s damage.", it) },
+        RelicId.MISER to rare("Miser's Edge", 5, 9) { tr("Attack +1 per 25 gold held, up to +%s.", it) },
     )
 }
 

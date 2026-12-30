@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
 import com.dicedraft.flick.engine.Lesson
@@ -67,11 +68,11 @@ private fun RewardCard(game: GameState, reward: Reward, onClick: () -> Unit) {
     val relicId = (reward as? Reward.NewRelic)?.id ?: (reward as? Reward.UpgradeRelic)?.id
     val relic = relicId?.let { RelicConfig.all.getValue(it) }
     val (title, description) = when (reward) {
-        is Reward.NewDie -> "NEW ${reward.type.name} DIE" to DiceConfig.description(reward.type, false)
-        is Reward.UpgradeDie -> "UPGRADE ${reward.type.name} DIE" to DiceConfig.description(reward.type, true)
-        is Reward.NewRelic -> "${relic!!.title} · ${relic.tier.name}" to relic.description(false)
-        is Reward.UpgradeRelic -> "UPGRADE ${relic!!.title}" to relic.description(true)
-        is Reward.Anvil -> "ANVIL: ${AnvilConfig.title(reward.work)}" to AnvilConfig.description(reward.work)
+        is Reward.NewDie -> tr("NEW DIE: %s", tr(reward.type.name)) to DiceConfig.description(reward.type, false)
+        is Reward.UpgradeDie -> tr("UPGRADE DIE: %s", tr(reward.type.name)) to DiceConfig.description(reward.type, true)
+        is Reward.NewRelic -> "${tr(relic!!.title)} · ${tr(relic.tier.name)}" to relic.description(false)
+        is Reward.UpgradeRelic -> tr("UPGRADE %s", tr(relic!!.title)) to relic.description(true)
+        is Reward.Anvil -> tr("ANVIL: %s", AnvilConfig.title(reward.work)) to AnvilConfig.description(reward.work)
     }
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = PixelShape()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -106,14 +107,14 @@ private fun RewardCard(game: GameState, reward: Reward, onClick: () -> Unit) {
 
 @Composable
 fun RewardOverlay(game: GameState, onPick: (Int) -> Unit) = Scrim {
-    Text("CHOOSE A REWARD", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(tr("CHOOSE A REWARD"), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
     game.rewards.forEachIndexed { index, reward -> RewardCard(game, reward) { onPick(index) } }
 }
 
 @Composable
 fun ForgeOverlay(game: GameState, onPick: (Int) -> Unit) = Scrim {
-    Text("THE FORGE", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
-    Text("Work one die face, or upgrade a die or relic.", fontSize = 13.sp, color = Palette.parchment)
+    Text(tr("THE FORGE"), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(tr("Work one die face, or upgrade a die or relic."), fontSize = 13.sp, color = Palette.parchment)
     // Identical dice are offered once.
     game.rewards.withIndex()
         .distinctBy { (_, r) -> if (r is Reward.UpgradeDie) r.type else r }
@@ -129,9 +130,9 @@ fun ShopScreen(game: GameState, onBuy: (Int) -> Unit, onReroll: () -> Unit, onLe
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    Text("SHOP", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(tr("SHOP"), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Palette.gold)
     Text(
-        "GOLD ${game.gold} · HP ${game.playerHp}/${game.playerMaxHp}",
+        tr("GOLD %s · HP %s/%s", game.gold, game.playerHp, game.playerMaxHp),
         fontWeight = FontWeight.Black, color = Palette.parchment,
     )
     Column(
@@ -142,21 +143,21 @@ fun ShopScreen(game: GameState, onBuy: (Int) -> Unit, onReroll: () -> Unit, onLe
             val row = Modifier.fillMaxWidth().background(Palette.panel, PixelShape()).padding(8.dp)
             if (id == null) {
                 Box(row.heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
-                    Text("EMPTY", fontWeight = FontWeight.Black, color = Palette.stone)
+                    Text(tr("EMPTY"), fontWeight = FontWeight.Black, color = Palette.stone)
                 }
             } else {
                 val relic = RelicConfig.all.getValue(id)
                 Row(row, verticalAlignment = Alignment.CenterVertically) {
                     RelicIcon(id, 40.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        Text(relic.title, fontWeight = FontWeight.Black, fontSize = 14.sp, color = tierColor(relic.tier))
+                        Text(tr(relic.title), fontWeight = FontWeight.Black, fontSize = 14.sp, color = tierColor(relic.tier))
                         Text(relic.description(false), fontSize = 11.sp, lineHeight = 13.sp, color = Palette.parchment)
                     }
                     Button(
                         onClick = { onBuy(slot) }, enabled = game.gold >= GameEngine.price(game, id),
                         shape = PixelShape(), contentPadding = PaddingValues(horizontal = 10.dp),
                         modifier = Modifier.semantics { contentDescription = "Buy ${relic.title}" },
-                    ) { Text("${GameEngine.price(game, id)}g", fontWeight = FontWeight.Black) }
+                    ) { Text(tr("%sg", GameEngine.price(game, id)), fontWeight = FontWeight.Black) }
                 }
             }
         }
@@ -164,19 +165,19 @@ fun ShopScreen(game: GameState, onBuy: (Int) -> Unit, onReroll: () -> Unit, onLe
     OutlinedButton(
         onClick = onReroll, enabled = GameEngine.canRerollShop(game),
         shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(48.dp),
-    ) { Text("REROLL SHOP · ${GameEngine.rerollCost(game)}g", fontWeight = FontWeight.Black) }
+    ) { Text(tr("REROLL SHOP · %sg", GameEngine.rerollCost(game)), fontWeight = FontWeight.Black) }
     Button(onClick = onLeave, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-        Text("LEAVE SHOP", fontWeight = FontWeight.Black)
+        Text(tr("LEAVE SHOP"), fontWeight = FontWeight.Black)
     }
 }
 
-fun unlockTitle(unlock: Unlock): String = unlock.hero?.let { HeroConfig.all.getValue(it).title }
-    ?: RelicConfig.all.getValue(unlock.relic!!).title
+fun unlockTitle(unlock: Unlock): String = unlock.hero?.let { tr(HeroConfig.all.getValue(it).title) }
+    ?: tr(RelicConfig.all.getValue(unlock.relic!!).title)
 
 @Composable
 fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
     if (game.relics.isNotEmpty()) {
-        Text("YOUR RELICS", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+        Text(tr("YOUR RELICS"), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Palette.gold)
         Column(Modifier.fillMaxWidth()) {
             game.relics.forEach {
                 val relic = RelicConfig.all.getValue(it)
@@ -184,7 +185,7 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
                 Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     RelicIcon(it, 30.dp, upgraded = better)
                     Text(
-                        "${relic.title}${if (better) " +" else ""}: ${relic.description(better)}",
+                        "${tr(relic.title)}${if (better) " +" else ""}: ${relic.description(better)}",
                         fontSize = 13.sp, lineHeight = 16.sp, color = Palette.parchment,
                         modifier = Modifier.padding(start = 8.dp),
                     )
@@ -192,7 +193,7 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
             }
         }
     }
-    Text("YOUR DICE", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(tr("YOUR DICE"), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Palette.gold)
     game.dice.filter { it.type != DieType.BONE }.forEach { die ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Faces.of(die).forEach { side ->
@@ -202,13 +203,13 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
     }
     game.dice.flatMap { Faces.of(it) }.mapNotNull { it.stamp }.distinct().forEach {
         Text(
-            "${it.name}: ${AnvilConfig.description(it)}", fontSize = 13.sp, lineHeight = 15.sp,
+            "${tr(it.name)}: ${AnvilConfig.description(it)}", fontSize = 13.sp, lineHeight = 15.sp,
             fontWeight = FontWeight.Black, color = stampColor(it),
         )
     }
     RulesContent()
     Button(onClick = onClose, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-        Text("BACK TO THE FIGHT", fontWeight = FontWeight.Black)
+        Text(tr("BACK TO THE FIGHT"), fontWeight = FontWeight.Black)
     }
 }
 
@@ -221,11 +222,11 @@ fun LessonCard(lesson: Lesson, nudged: Boolean, modifier: Modifier) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(lesson.title, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Palette.gold)
-        Text(lesson.text, fontSize = 13.sp, lineHeight = 15.sp, color = Palette.parchment, textAlign = TextAlign.Center)
+        Text(tr(lesson.title), fontSize = 15.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+        Text(tr(lesson.text), fontSize = 13.sp, lineHeight = 15.sp, color = Palette.parchment, textAlign = TextAlign.Center)
         if (nudged) {
             Text(
-                lesson.nudge, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black,
+                tr(lesson.nudge), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black,
                 color = Color(0xFFFF8A5A), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -235,45 +236,50 @@ fun LessonCard(lesson: Lesson, nudged: Boolean, modifier: Modifier) {
 /** The end of the guided fight, with the few things it did not show. */
 @Composable
 fun TutorialDone(onPlay: () -> Unit, onMenu: () -> Unit) = Scrim {
-    Text("YOU'RE READY", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(tr("YOU'RE READY"), fontSize = 26.sp, fontWeight = FontWeight.Black, color = Palette.gold)
     Text(
-        "A run is three zones, each ending in a boss. Win fights to pick new dice and relics.\n\n" +
-            "In a real fight Knucklebones, the talking die, offers an extra die for the turn. " +
-            "Roll a skull and it bites.\n\n" +
-            "The ? button in a fight has every rule.",
+        tr(
+            "A run is three zones, each ending in a boss. Win fights to pick new dice and relics.\n\n" +
+                "In a real fight Knucklebones, the talking die, offers an extra die for the turn. " +
+                "Roll a skull and it bites.\n\n" +
+                "The ? button in a fight has every rule.",
+        ),
         fontSize = 14.sp, lineHeight = 18.sp, color = Palette.parchment, textAlign = TextAlign.Center,
     )
     Button(onClick = onPlay, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-        Text("START A RUN", fontWeight = FontWeight.Black)
+        Text(tr("START A RUN"), fontWeight = FontWeight.Black)
     }
     OutlinedButton(onClick = onMenu, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        Text("MENU", fontWeight = FontWeight.Black)
+        Text(tr("MENU"), fontWeight = FontWeight.Black)
     }
 }
 
 /** Combos and core rules, shared by the help overlay and the codex. */
 @Composable
 internal fun ColumnScope.RulesContent() {
-    Text("COMBOS", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
-    Text("Two dice in one slot. Pair: 3+3. Run: 3+4.", fontSize = 13.sp, color = Palette.parchment)
+    Text(tr("COMBOS"), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(tr("Two dice in one slot. Pair: 3+3. Run: 3+4."), fontSize = 13.sp, color = Palette.parchment)
     val rows = listOf(
-        SlotType.ATTACK to "Pair pierces Shield · Run +${Rules.ATTACK_RUN_BONUS} damage",
-        SlotType.GUARD to "Pair heals ${Rules.GUARD_PAIR_HEAL} · Run +1 Flip",
-        SlotType.EVADE to "Pair +${Rules.EVADE_PAIR_BONUS}% dodge",
-        SlotType.CHARGE to "Pair +${Rules.CHARGE_PAIR_BONUS} · Run +${Rules.CHARGE_RUN_BONUS}",
+        SlotType.ATTACK to tr("Pair pierces Shield · Run +%s damage", Rules.ATTACK_RUN_BONUS),
+        SlotType.GUARD to tr("Pair heals %s · Run +1 Flip", Rules.GUARD_PAIR_HEAL),
+        SlotType.EVADE to tr("Pair +%s%% dodge", Rules.EVADE_PAIR_BONUS),
+        SlotType.CHARGE to tr("Pair +%s · Run +%s", Rules.CHARGE_PAIR_BONUS, Rules.CHARGE_RUN_BONUS),
     )
     rows.forEach { (slot, text) ->
         Card(Modifier.fillMaxWidth(), shape = PixelShape()) {
             Column(Modifier.padding(12.dp)) {
-                Text(slot.title, fontWeight = FontWeight.Black, color = Palette.slot(slot))
+                Text(tr(slot.title), fontWeight = FontWeight.Black, color = Palette.slot(slot))
                 Text(text, fontSize = 14.sp)
             }
         }
     }
     Text(
-        "Parry: Guard dice (plus Stone bonus) equal the hit. Dodge: (Evade total − speed) × ${Rules.EVADE_PERCENT_PER_PIP}%. " +
-            "Flip: turns a tray die to its opposite face. A full Charge meter stuns, though never twice in a row. " +
-            "Knucklebones: a number on his die joins your hand for one turn; a skull bites. Each throw adds a skull until the next fight or bite.",
+        tr(
+            "Parry: Guard dice (plus Stone bonus) equal the hit. Dodge: (Evade total − speed) × %s%%. " +
+                "Flip: turns a tray die to its opposite face. A full Charge meter stuns, though never twice in a row. " +
+                "Knucklebones: a number on his die joins your hand for one turn; a skull bites. Each throw adds a skull until the next fight or bite.",
+            Rules.EVADE_PERCENT_PER_PIP,
+        ),
         fontSize = 13.sp, color = Palette.parchment,
     )
 }

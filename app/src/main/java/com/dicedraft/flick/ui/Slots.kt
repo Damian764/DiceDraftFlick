@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,8 +32,8 @@ import com.dicedraft.flick.ui.theme.Palette
 
 /** Short name of the bonus a two-dice combo gives in this slot. */
 private fun comboLabel(slot: SlotType, combo: Combo): String? = when (slot) {
-    SlotType.ATTACK -> if (combo == Combo.PAIR) "PIERCE" else "RUN +${Rules.ATTACK_RUN_BONUS}"
-    SlotType.GUARD -> if (combo == Combo.PAIR) "HEAL ${Rules.GUARD_PAIR_HEAL}" else "+1 FLIP"
+    SlotType.ATTACK -> if (combo == Combo.PAIR) tr("PIERCE") else tr("RUN +%s", Rules.ATTACK_RUN_BONUS)
+    SlotType.GUARD -> if (combo == Combo.PAIR) tr("HEAL %s", Rules.GUARD_PAIR_HEAL) else tr("+1 FLIP")
     SlotType.EVADE -> if (combo == Combo.PAIR) "+${Rules.EVADE_PAIR_BONUS}%" else null
     SlotType.CHARGE ->
         "+" + if (combo == Combo.PAIR) Rules.CHARGE_PAIR_BONUS else Rules.CHARGE_RUN_BONUS
@@ -80,11 +81,11 @@ fun ActionSlot(
         else -> "$charge"
     } ?: "–"
     val note = when {
-        locked -> "HEXED"
-        useless -> "NO DODGE"
+        locked -> tr("HEXED")
+        useless -> tr("NO DODGE")
         combo != null && comboLabel(slot, combo) != null -> comboLabel(slot, combo)!!
-        slot == SlotType.GUARD && shown.parry -> "PARRY!"
-        slot == SlotType.CHARGE -> "OF ${Rules.CHARGE_MAX}"
+        slot == SlotType.GUARD && shown.parry -> tr("PARRY!")
+        slot == SlotType.CHARGE -> tr("OF %s", Rules.CHARGE_MAX)
         else -> null
     }
     Column(
@@ -119,7 +120,7 @@ fun ActionSlot(
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(glyph, color, 11.dp)
             Text(
-                " ${slot.title}", fontSize = 11.sp, lineHeight = 13.sp,
+                " ${tr(slot.title)}", fontSize = 11.sp, lineHeight = 13.sp,
                 fontWeight = FontWeight.Black, color = color, maxLines = 1,
             )
         }

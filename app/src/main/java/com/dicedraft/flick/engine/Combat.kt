@@ -177,7 +177,7 @@ object Combat {
             val gained = min(amount, state.playerMaxHp - hp)
             if (hp > 0 && gained > 0) {
                 hp += gained
-                step(StepKind.HEAL, "+$gained HP", onEnemy = false)
+                step(StepKind.HEAL, tr("+%s HP", gained), onEnemy = false)
             }
         }
 
@@ -187,13 +187,13 @@ object Combat {
             // No stun straight after a stun, or a big enough build would never be hit again.
             if (state.enemyStunned) {
                 charge = min(charge, Rules.CHARGE_MAX - 1)
-                step(StepKind.CHARGE, "+$amount CHARGE", onEnemy = false)
+                step(StepKind.CHARGE, tr("+%s CHARGE", amount), onEnemy = false)
             } else if (charge >= Rules.CHARGE_MAX) {
                 charge = min(charge - Rules.CHARGE_MAX, Rules.CHARGE_MAX - 1)
                 ready = true
-                step(StepKind.CHARGE, "CHARGED!", onEnemy = false)
+                step(StepKind.CHARGE, tr("CHARGED!"), onEnemy = false)
             } else {
-                step(StepKind.CHARGE, "+$amount CHARGE", onEnemy = false)
+                step(StepKind.CHARGE, tr("+%s CHARGE", amount), onEnemy = false)
             }
         }
 
@@ -211,21 +211,21 @@ object Combat {
             // A pair in Attack goes straight through shield.
             if (combo(state, SlotType.ATTACK) == Combo.PAIR) {
                 damage(attack)
-                step(StepKind.ATTACK, "PIERCE -$attack", onEnemy = true)
+                step(StepKind.ATTACK, tr("PIERCE -%s", attack), onEnemy = true)
             } else {
                 hitEnemy(attack)
                 step(StepKind.ATTACK, "-$attack", onEnemy = true)
             }
             if (intent.interrupt > 0 && enemyHp > 0 && before - enemyHp >= intent.interrupt) {
                 interrupted = true
-                step(StepKind.INTERRUPT, "INTERRUPTED!", onEnemy = true)
+                step(StepKind.INTERRUPT, tr("INTERRUPTED!"), onEnemy = true)
             }
             if (state.enemy.id == EnemyId.THORNBACK) {
                 val low = state.diceIn(SlotType.ATTACK).count { it.value <= Rules.THORNS_MAX_FACE }
                 if (low > 0) {
                     val thorns = low * Rules.THORNS_DAMAGE
                     hp = max(0, hp - thorns)
-                    step(StepKind.THORNS, "THORNS -$thorns", onEnemy = false)
+                    step(StepKind.THORNS, tr("THORNS -%s", thorns), onEnemy = false)
                 }
             }
         }
@@ -236,14 +236,14 @@ object Combat {
             if (combo(state, SlotType.ATTACK) == Combo.PAIR) relic(state, RelicId.EMBERS) else 0
         if (kindled > 0) {
             burn += kindled
-            step(StepKind.ATTACK, "BURN $burn", onEnemy = true)
+            step(StepKind.ATTACK, tr("BURN %s", burn), onEnemy = true)
         }
 
         val guard = slotPower(state, SlotType.GUARD)
         if (guard > 0) {
             shield += guard
-            step(StepKind.GUARD, "+$guard SHIELD", onEnemy = false)
-            zap(guard * relic(state, RelicId.SHIELD_BASH) / 100, "BASH")
+            step(StepKind.GUARD, tr("+%s SHIELD", guard), onEnemy = false)
+            zap(guard * relic(state, RelicId.SHIELD_BASH) / 100, tr("BASH"))
         }
         var guardCharge = 0
         when (combo(state, SlotType.GUARD)) {
@@ -253,41 +253,41 @@ object Combat {
             }
             Combo.RUN -> if (flips < Rules.FLIPS_MAX) {
                 flips++
-                step(StepKind.HEAL, "+1 FLIP", onEnemy = false)
+                step(StepKind.HEAL, tr("+1 FLIP"), onEnemy = false)
             }
             null -> Unit
         }
 
         val placed = state.dice.filter { it.slot != null }
-        zap(placed.count { it.face == 1 } * relic(state, RelicId.SNAKE_EYES), "SNAKE EYES")
+        zap(placed.count { it.face == 1 } * relic(state, RelicId.SNAKE_EYES), tr("SNAKE EYES"))
         val lucky = placed.count { it.value >= 6 } * relic(state, RelicId.LUCKY_SIX)
         val earned = effect(placed, DieType.GILDED)
         if (earned > 0) {
             gold += earned
-            step(StepKind.HEAL, "+$earned GOLD", onEnemy = false)
+            step(StepKind.HEAL, tr("+%s GOLD", earned), onEnemy = false)
         }
         // Stamps fire for their face wherever it was placed.
         fun stamped(work: Work) = placed.count { it.stamp == work }
         val flames = stamped(Work.EMBER) * Rules.STAMP_BURN
         if (flames > 0) {
             burn += flames
-            step(StepKind.ATTACK, "BURN $burn", onEnemy = true)
+            step(StepKind.ATTACK, tr("BURN %s", burn), onEnemy = true)
         }
         val coins = stamped(Work.COIN) * Rules.STAMP_GOLD
         if (coins > 0) {
             gold += coins
-            step(StepKind.HEAL, "+$coins GOLD", onEnemy = false)
+            step(StepKind.HEAL, tr("+%s GOLD", coins), onEnemy = false)
         }
         val ward = stamped(Work.WARD) * Rules.STAMP_SHIELD
         if (ward > 0) {
             shield += ward
-            step(StepKind.GUARD, "+$ward SHIELD", onEnemy = false)
+            step(StepKind.GUARD, tr("+%s SHIELD", ward), onEnemy = false)
         }
         heal(stamped(Work.MEND) * Rules.STAMP_HEAL)
-        zap(placed.count { it.stamp != null } * relic(state, RelicId.SOUL_ANVIL), "ANVIL")
+        zap(placed.count { it.stamp != null } * relic(state, RelicId.SOUL_ANVIL), tr("ANVIL"))
         val combos = SlotType.entries.mapNotNull { combo(state, it) }
-        zap(combos.count { it == Combo.PAIR } * relic(state, RelicId.TWINS), "TWIN FANGS")
-        if (combos.size >= 2) zap(relic(state, RelicId.FULL_HOUSE), "FULL HOUSE")
+        zap(combos.count { it == Combo.PAIR } * relic(state, RelicId.TWINS), tr("TWIN FANGS"))
+        if (combos.size >= 2) zap(relic(state, RelicId.FULL_HOUSE), tr("FULL HOUSE"))
         addCharge(slotPower(state, SlotType.CHARGE) + guardCharge + lucky + stamped(Work.SPARK) * Rules.STAMP_CHARGE)
 
         if (state.enemy.id == EnemyId.DRAKE) {
@@ -295,14 +295,14 @@ object Combat {
             if (full > 0) {
                 val scorch = full * Rules.SCORCH_DAMAGE
                 hp = max(0, hp - scorch)
-                step(StepKind.THORNS, "SCORCH -$scorch", onEnemy = false)
+                step(StepKind.THORNS, tr("SCORCH -%s", scorch), onEnemy = false)
             }
         }
 
         if (state.enemyStunned) {
             val strike = Rules.HEAVY_STRIKE_DAMAGE + relic(state, RelicId.CAPACITOR)
             hitEnemy(strike)
-            step(StepKind.HEAVY_STRIKE, "HEAVY STRIKE -$strike", onEnemy = true)
+            step(StepKind.HEAVY_STRIKE, tr("HEAVY STRIKE -%s", strike), onEnemy = true)
         }
 
         // The enemy only acts if both sides are still standing.
@@ -311,48 +311,48 @@ object Combat {
                 val gained = min(intent.heal, state.enemy.maxHp - enemyHp)
                 if (gained > 0) {
                     enemyHp += gained
-                    step(StepKind.WIND_UP, "ENEMY +$gained HP", onEnemy = true)
+                    step(StepKind.WIND_UP, tr("ENEMY +%s HP", gained), onEnemy = true)
                 }
             }
             val incoming = incomingDamage(state)
             // Enemy shield lasts until its next action, then is replaced.
             enemyShield = if (state.enemyStunned) 0 else state.enemy.intent.shield
             when {
-                state.enemyStunned -> step(StepKind.STUNNED, "STUNNED", onEnemy = true)
+                state.enemyStunned -> step(StepKind.STUNNED, tr("STUNNED"), onEnemy = true)
                 intent.damage == 0 ->
-                    if (!interrupted) step(StepKind.WIND_UP, "${intent.name}...", onEnemy = true)
+                    if (!interrupted) step(StepKind.WIND_UP, tr(intent.name) + "...", onEnemy = true)
                 isParry(state) -> {
                     val percent = if (has(RelicId.SPIKED_SHIELD)) relic(state, RelicId.SPIKED_SHIELD) else 50
                     val reflect = incoming * percent / 100
                     // Reflected damage goes through shield.
                     damage(reflect)
-                    step(StepKind.PARRY, "PARRY! -$reflect", onEnemy = true)
+                    step(StepKind.PARRY, tr("PARRY! -%s", reflect), onEnemy = true)
                     addCharge(relic(state, RelicId.RIPOSTE))
                 }
                 dodged -> {
-                    step(StepKind.DODGE, "DODGED", onEnemy = false)
-                    zap(HeroConfig.all.getValue(state.hero).dodgeDamage, "COUNTER")
-                    zap(relic(state, RelicId.ACROBAT), "ACROBAT")
+                    step(StepKind.DODGE, tr("DODGED"), onEnemy = false)
+                    zap(HeroConfig.all.getValue(state.hero).dodgeDamage, tr("COUNTER"))
+                    zap(relic(state, RelicId.ACROBAT), tr("ACROBAT"))
                 }
                 else -> {
                     if (state.diceIn(SlotType.EVADE).isNotEmpty()) {
-                        step(StepKind.EVADE, "TOO SLOW!", onEnemy = false)
+                        step(StepKind.EVADE, tr("TOO SLOW!"), onEnemy = false)
                     }
                     val blocked = if (intent.unblockable) 0 else min(shield, incoming)
                     shield -= blocked
                     hp = max(0, hp - (incoming - blocked))
-                    val text = if (incoming - blocked > 0) "-${incoming - blocked}" else "BLOCKED"
+                    val text = if (incoming - blocked > 0) "-${incoming - blocked}" else tr("BLOCKED")
                     step(StepKind.ENEMY_HIT, text, onEnemy = false)
                 }
             }
         }
 
-        if (hp > 0) zap(burn, "BURN")
+        if (hp > 0) zap(burn, tr("BURN"))
 
         val bounty = min(overkill / Rules.OVERKILL_PER_GOLD, Rules.OVERKILL_GOLD_MAX)
         if (enemyHp == 0 && hp > 0 && bounty > 0) {
             gold += bounty
-            step(StepKind.OVERKILL, "OVERKILL +$bounty GOLD", onEnemy = true)
+            step(StepKind.OVERKILL, tr("OVERKILL +%s GOLD", bounty), onEnemy = true)
         }
 
         shield = min(shield, relic(state, RelicId.MOMENTUM))

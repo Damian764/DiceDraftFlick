@@ -1,5 +1,7 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.Lang
+import com.dicedraft.flick.engine.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -76,31 +78,35 @@ fun App(viewModel: GameViewModel, audio: Audio? = null) {
     }
     val haptics = if (ui.progress.settings.haptics) LocalHapticFeedback.current else NoHaptics
     val menu = { viewModel.show(Screen.MENU) }
+    Lang.use(ui.progress.settings.language)
+    // Everything on screen is rebuilt when the language changes.
+    key(Lang.polish) {
     CompositionLocalProvider(LocalHapticFeedback provides haptics, LocalAudio provides audio) {
         if (ui.screen != Screen.GAME && ui.screen != Screen.MENU) BackHandler(onBack = menu)
         Crossfade(ui.screen, animationSpec = tween(180), label = "screen") { screen ->
         when (screen) {
             Screen.GAME -> GameScreen(viewModel)
             Screen.MENU -> MainMenu(ui, viewModel::show, viewModel::dailyRun, viewModel::startTutorial)
-            Screen.NEW_RUN -> Page("NEW RUN", menu) {
+            Screen.NEW_RUN -> Page(tr("NEW RUN"), menu) {
                 val game = ui.game
                 SeedPanel(game, ui.progress, confirm = inProgress(game), onNewRun = viewModel::newRun)
             }
             Screen.CODEX -> CodexPage(ui.progress, menu)
-            Screen.UNLOCKS -> Page("UNLOCKS", menu) { Unlocks(ui.progress) }
-            Screen.HISTORY -> Page("RUN HISTORY", menu) { History(ui, viewModel::newRun) }
-            Screen.SETTINGS -> Page("SETTINGS", menu) {
+            Screen.UNLOCKS -> Page(tr("UNLOCKS"), menu) { Unlocks(ui.progress) }
+            Screen.HISTORY -> Page(tr("RUN HISTORY"), menu) { History(ui, viewModel::newRun) }
+            Screen.SETTINGS -> Page(tr("SETTINGS"), menu) {
                 SettingsList(ui.progress.settings, viewModel::changeSettings, viewModel::resetProgress)
             }
         }
         }
+    }
     }
 }
 
 private fun inProgress(game: GameState) =
     game.phase != Phase.GAME_OVER && game.afterResolve != Phase.GAME_OVER && (game.zone > 0 || game.row > 0 || game.turn > 1)
 
-private fun heroName(hero: HeroId) = HeroConfig.all.getValue(hero).title
+private fun heroName(hero: HeroId) = tr(HeroConfig.all.getValue(hero).title)
 
 @Composable
 private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Unit, tutorial: () -> Unit) {
@@ -130,36 +136,38 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Uni
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (newcomer) MenuItem("HOW TO PLAY", primary = true, onClick = tutorial)
+                if (newcomer) MenuItem(tr("HOW TO PLAY"), primary = true, onClick = tutorial)
                 if (game.phase != Phase.GAME_OVER && !newcomer) {
-                    MenuItem("CONTINUE", primary = true) { show(Screen.GAME) }
+                    MenuItem(tr("CONTINUE"), primary = true) { show(Screen.GAME) }
                     Text(
-                        "${heroName(game.hero)} · Level ${game.level} · Zone ${game.zone + 1}, step ${game.row + 1} · " +
-                            "HP ${game.playerHp}",
+                        tr(
+                            "%s · Level %s · Zone %s, step %s · HP %s",
+                            heroName(game.hero), game.level, game.zone + 1, game.row + 1, game.playerHp,
+                        ),
                         fontSize = 12.sp, color = Palette.parchment, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                MenuItem("NEW RUN", primary = game.phase == Phase.GAME_OVER) { show(Screen.NEW_RUN) }
-                MenuItem(if (armed) "TAP AGAIN: ABANDONS RUN" else "DAILY RUN") {
+                MenuItem(tr("NEW RUN"), primary = game.phase == Phase.GAME_OVER) { show(Screen.NEW_RUN) }
+                MenuItem(if (armed) tr("TAP AGAIN: ABANDONS RUN") else tr("DAILY RUN")) {
                     if (inProgress(game) && !armed) armed = true else daily(today)
                 }
                 val best = ui.progress.dailyScore.takeIf { ui.progress.dailyDate == today }
                 Text(
-                    "Today: ${heroName(Daily.hero(today))}" +
-                        (best?.let { " · your best $it" } ?: " · not played yet") +
-                        (ui.progress.bestScore.takeIf { it > 0 }?.let { " · record $it" } ?: ""),
+                    tr("Today: %s", heroName(Daily.hero(today))) +
+                        (best?.let { tr(" · your best %s", it) } ?: tr(" · not played yet")) +
+                        (ui.progress.bestScore.takeIf { it > 0 }?.let { tr(" · record %s", it) } ?: ""),
                     fontSize = 12.sp, color = Palette.parchment, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MenuItem("CODEX", Modifier.weight(1f)) { show(Screen.CODEX) }
-                    MenuItem("UNLOCKS", Modifier.weight(1f)) { show(Screen.UNLOCKS) }
+                    MenuItem(tr("CODEX"), Modifier.weight(1f)) { show(Screen.CODEX) }
+                    MenuItem(tr("UNLOCKS"), Modifier.weight(1f)) { show(Screen.UNLOCKS) }
                 }
-                if (!newcomer) MenuItem("HOW TO PLAY", onClick = tutorial)
+                if (!newcomer) MenuItem(tr("HOW TO PLAY"), onClick = tutorial)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MenuItem("HISTORY", Modifier.weight(1f)) { show(Screen.HISTORY) }
-                    MenuItem("SETTINGS", Modifier.weight(1f)) { show(Screen.SETTINGS) }
+                    MenuItem(tr("HISTORY"), Modifier.weight(1f)) { show(Screen.HISTORY) }
+                    MenuItem(tr("SETTINGS"), Modifier.weight(1f)) { show(Screen.SETTINGS) }
                 }
             }
         }
@@ -207,7 +215,7 @@ private fun Page(
             )
         }
         OutlinedButton(onBack, Modifier.fillMaxWidth().height(48.dp), shape = PixelShape()) {
-            Text("BACK", fontWeight = FontWeight.Black)
+            Text(tr("BACK"), fontWeight = FontWeight.Black)
         }
     }
 }
@@ -233,12 +241,12 @@ private enum class CodexTab { ENEMIES, RELICS, DICE, RULES }
 private fun CodexPage(progress: Progress, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(CodexTab.ENEMIES) }
     Page(
-        "CODEX", onBack,
+        tr("CODEX"), onBack,
         header = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CodexTab.entries.forEach { entry ->
                     Text(
-                        entry.name, fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1,
+                        tr(entry.name), fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1,
                         textAlign = TextAlign.Center,
                         color = if (entry == tab) Palette.night else Palette.parchment,
                         modifier = Modifier.weight(1f)
@@ -254,20 +262,20 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
         when (tab) {
             CodexTab.ENEMIES -> EnemyConfig.all.keys.forEach { EnemyEntry(it, progress) }
             CodexTab.RELICS -> {
-                Detail("Found ${progress.seenRelics.size} of ${RelicId.entries.size}")
+                Detail(tr("Found %s of %s", progress.seenRelics.size, RelicId.entries.size))
                 RelicId.entries.forEach { RelicEntry(it, progress) }
             }
             CodexTab.DICE -> {
                 Panel {
-                    Title("FACE STAMPS", Palette.gold)
-                    Detail("Work faces at a forge or as a fight reward.")
+                    Title(tr("FACE STAMPS"), Palette.gold)
+                    Detail(tr("Work faces at a forge or as a fight reward."))
                     Work.entries.forEach { Detail("${AnvilConfig.title(it)}: ${AnvilConfig.description(it)}") }
                 }
                 (DieType.entries - DieType.BONE).forEach { type ->
                 Panel {
-                    Title("${type.name} DIE", Palette.die(type))
+                    Title(tr("DIE: %s", tr(type.name)), Palette.die(type))
                     Detail(DiceConfig.description(type, false))
-                    if (type != DieType.STANDARD) Detail("Upgraded: " + DiceConfig.description(type, true))
+                    if (type != DieType.STANDARD) Detail(tr("Upgraded: %s", DiceConfig.description(type, true)))
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DiceConfig.faces.getValue(type).forEachIndexed { i, face -> DieFace(Die(i, type, face), 30.dp) }
                     }
@@ -290,10 +298,10 @@ private fun EnemyEntry(id: EnemyId, progress: Progress) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EnemyArt(id, Modifier.size(64.dp), animate = false, tint = if (seen) null else Palette.stone)
             Column(Modifier.padding(start = 10.dp)) {
-                Title(if (seen) enemy.name else "???")
-                Detail(if (seen) enemy.trait else "Not met yet.")
-                if (seen && enemy.rule.isNotEmpty()) Detail("Boss rule: ${enemy.rule}")
-                if (seen) Detail("Defeated ${progress.kills[id] ?: 0}")
+                Title(if (seen) tr(enemy.name) else "???")
+                Detail(if (seen) tr(enemy.trait) else tr("Not met yet."))
+                if (seen && enemy.rule.isNotEmpty()) Detail(tr("Boss rule: %s", tr(enemy.rule)))
+                if (seen) Detail(tr("Defeated %s", progress.kills[id] ?: 0))
             }
         }
         if (seen) enemy.pattern.forEach { Detail(moveLine(it)) }
@@ -303,22 +311,22 @@ private fun EnemyEntry(id: EnemyId, progress: Progress) {
 /** Base numbers: later fights and higher levels add damage. */
 private fun moveLine(move: Intent): String {
     val parts = buildList {
-        if (move.damage > 0) add("${move.damage} dmg")
-        if (move.damage > 0 && !move.undodgeable) add("speed ${move.speed}")
-        if (move.shield > 0) add("${move.shield} shield")
-        if (move.unblockable) add("unblockable")
-        if (move.undodgeable) add("undodgeable")
-        if (move.interrupt > 0) add("deal ${move.interrupt} to interrupt")
-        if (move.heal > 0) add("heals ${move.heal}")
+        if (move.damage > 0) add(tr("%s dmg", move.damage))
+        if (move.damage > 0 && !move.undodgeable) add(tr("speed %s", move.speed))
+        if (move.shield > 0) add(tr("%s shield", move.shield))
+        if (move.unblockable) add(tr("unblockable"))
+        if (move.undodgeable) add(tr("undodgeable"))
+        if (move.interrupt > 0) add(tr("deal %s to interrupt", move.interrupt))
+        if (move.heal > 0) add(tr("heals %s", move.heal))
         when (move.hex) {
-            Hex.LOCK_SLOT -> add("locks a slot")
-            Hex.FLIP_DIE -> add("flips a die")
-            Hex.STEAL_DIE -> add("steals a die")
-            Hex.CHILL -> add("chills a die")
+            Hex.LOCK_SLOT -> add(tr("locks a slot"))
+            Hex.FLIP_DIE -> add(tr("flips a die"))
+            Hex.STEAL_DIE -> add(tr("steals a die"))
+            Hex.CHILL -> add(tr("chills a die"))
             Hex.NONE -> Unit
         }
     }
-    return "${move.name}: ${parts.joinToString(", ")}"
+    return "${tr(move.name)}: ${parts.joinToString(", ")}"
 }
 
 @Composable
@@ -333,18 +341,18 @@ private fun RelicEntry(id: RelicId, progress: Progress) {
             Column {
                 when {
                     locked != null -> {
-                        Title("LOCKED", Palette.parchment.copy(alpha = 0.55f))
-                        Detail("${locked.requirement} to unlock.")
+                        Title(tr("LOCKED"), Palette.parchment.copy(alpha = 0.55f))
+                        Detail(tr("%s to unlock.", tr(locked.requirement)))
                     }
                     found -> {
-                        Title(relic.title, tierColor(tier))
-                        Detail("${tier.name} · ${RelicConfig.price.getValue(tier)}g in shops")
+                        Title(tr(relic.title), tierColor(tier))
+                        Detail(tr("%s · %sg in shops", tr(tier.name), RelicConfig.price.getValue(tier)))
                         Detail(relic.description(false))
-                        Detail("Upgraded: ${relic.description(true)}")
+                        Detail(tr("Upgraded: %s", relic.description(true)))
                     }
                     else -> {
                         Title("???")
-                        Detail("${tier.name} · not found yet.")
+                        Detail(tr("%s · not found yet.", tr(tier.name)))
                     }
                 }
             }
@@ -355,7 +363,7 @@ private fun RelicEntry(id: RelicId, progress: Progress) {
 @Composable
 private fun Unlocks(progress: Progress) {
     val open = Unlock.entries.count { progress.isOpen(it) }
-    Detail("$open of ${Unlock.entries.size} earned · ${progress.totalKills} enemies defeated")
+    Detail(tr("%s of %s earned · %s enemies defeated", open, Unlock.entries.size, progress.totalKills))
     Unlock.entries.forEach { unlock ->
         val done = progress.isOpen(unlock)
         val current = if (done) unlock.target else unlock.current(progress).coerceAtMost(unlock.target)
@@ -364,13 +372,13 @@ private fun Unlocks(progress: Progress) {
                 unlock.hero?.let { HeroArt(Modifier.padding(end = 10.dp).size(40.dp), it, animate = false) }
                 Column(Modifier.weight(1f)) {
                     Title(
-                        (if (unlock.hero != null) "Hero: " else "Relic: ") + unlockTitle(unlock),
+                        tr(if (unlock.hero != null) "Hero: %s" else "Relic: %s", unlockTitle(unlock)),
                         if (done) Palette.gold else Palette.parchment,
                     )
-                    Detail(unlock.requirement)
+                    Detail(tr(unlock.requirement))
                 }
                 Text(
-                    if (done) "DONE" else "$current/${unlock.target}",
+                    if (done) tr("DONE") else "$current/${unlock.target}",
                     fontWeight = FontWeight.Black, color = if (done) Palette.gold else Palette.parchment,
                 )
             }
@@ -378,8 +386,8 @@ private fun Unlocks(progress: Progress) {
         }
     }
     Panel {
-        Title("Difficulty level ${progress.maxLevel} of ${Rules.MAX_LEVEL} open", Palette.gold)
-        Detail("Win a run on your highest level to open the next one.")
+        Title(tr("Difficulty level %s of %s open", progress.maxLevel, Rules.MAX_LEVEL), Palette.gold)
+        Detail(tr("Win a run on your highest level to open the next one."))
     }
 }
 
@@ -394,13 +402,13 @@ private fun Bar(fraction: Float) {
 private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
     val progress = ui.progress
     Panel {
-        Title("Runs ${progress.runs} · Wins ${progress.wins} · Furthest zone ${progress.bestZone}")
-        Detail("Enemies defeated ${progress.totalKills} · Parries ${progress.parries} · Dodges ${progress.dodges}")
+        Title(tr("Runs %s · Wins %s · Furthest zone %s", progress.runs, progress.wins, progress.bestZone))
+        Detail(tr("Enemies defeated %s · Parries %s · Dodges %s", progress.totalKills, progress.parries, progress.dodges))
     }
-    if (progress.history.isEmpty()) Detail("Finished runs will show up here.")
+    if (progress.history.isEmpty()) Detail(tr("Finished runs will show up here."))
     var armed by remember { mutableStateOf<RunRecord?>(null) }
     var openRun by remember { mutableStateOf<RunRecord?>(null) }
-    val date = remember { SimpleDateFormat("d MMM, HH:mm", Locale.ENGLISH) }
+    val date = remember { SimpleDateFormat("d MMM, HH:mm", Locale(if (Lang.polish) "pl" else "en")) }
     progress.history.forEach { run ->
         val color = when (run.outcome) {
             RunOutcome.WON -> Palette.gold
@@ -408,9 +416,9 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
             RunOutcome.ABANDONED -> Palette.stone
         }
         val result = when (run.outcome) {
-            RunOutcome.WON -> "Cleared the dungeon"
-            RunOutcome.DIED -> "Fell to ${EnemyConfig.all.getValue(run.enemy).name}, fight ${run.fight}"
-            RunOutcome.ABANDONED -> "Abandoned at fight ${run.fight}"
+            RunOutcome.WON -> tr("Cleared the dungeon")
+            RunOutcome.DIED -> tr("Fell to %s, fight %s", tr(EnemyConfig.all.getValue(run.enemy).name), run.fight)
+            RunOutcome.ABANDONED -> tr("Abandoned at fight %s", run.fight)
         }
         Panel(
             Modifier.border(1.dp, color, PixelShape()).clickable(onClickLabel = "Run details") {
@@ -422,15 +430,15 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
                 HeroArt(Modifier.padding(end = 10.dp).size(40.dp), run.hero, animate = false)
                 Column {
                     Title(result, if (run.outcome == RunOutcome.ABANDONED) Palette.parchment else color)
-                    Detail("${heroName(run.hero)} · Level ${run.level} · ${date.format(Date(run.endedAt))}")
+                    Detail(tr("%s · Level %s · %s", heroName(run.hero), run.level, date.format(Date(run.endedAt))))
                     if (run.score > 0) {
-                        Detail("Score ${run.score}" + if (run.daily.isNotEmpty()) " · daily ${run.daily}" else "")
+                        Detail(tr("Score %s", run.score) + if (run.daily.isNotEmpty()) tr(" · daily %s", run.daily) else "")
                     }
                 }
             }
             if (openRun == run) {
-                Detail("Seed ${run.seed}")
-                if (run.relics.isEmpty()) Detail("No relics.")
+                Detail(tr("Seed %s", run.seed))
+                if (run.relics.isEmpty()) Detail(tr("No relics."))
                 run.relics.toList().chunked(8).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { row.forEach { RelicIcon(it, 28.dp) } }
                 }
@@ -442,7 +450,7 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
                     modifier = Modifier.fillMaxWidth(), shape = PixelShape(),
                 ) {
                     Text(
-                        if (armed == run) "TAP AGAIN TO ABANDON CURRENT RUN" else "REPLAY THIS SEED",
+                        if (armed == run) tr("TAP AGAIN TO ABANDON CURRENT RUN") else tr("REPLAY THIS SEED"),
                         fontWeight = FontWeight.Black,
                     )
                 }
@@ -453,26 +461,47 @@ private fun History(ui: UiState, replay: (String, HeroId, Int) -> Unit) {
 
 @Composable
 private fun SettingsList(settings: Settings, change: (Settings) -> Unit, reset: () -> Unit) {
-    Toggle("Sound effects", "Dice, hits and jingles.", settings.sound) { change(settings.copy(sound = it)) }
-    Toggle("Music", "Chiptune for the menu and each zone.", settings.music) { change(settings.copy(music = it)) }
-    Toggle("Knucklebones talks", "The die has opinions.", settings.chatter) { change(settings.copy(chatter = it)) }
-    Toggle("Vibration", "Haptic ticks and thuds.", settings.haptics) { change(settings.copy(haptics = it)) }
-    Toggle("Screen shake", "Shake on heavy hits.", settings.shake) { change(settings.copy(shake = it)) }
-    Toggle("Fast animations", "Turns resolve about twice as fast.", settings.fast) { change(settings.copy(fast = it)) }
-    Toggle("Unlock everything", "All heroes, relics and levels. For testing.", settings.unlockAll) {
+    Toggle(tr("Sound effects"), tr("Dice, hits and jingles."), settings.sound) { change(settings.copy(sound = it)) }
+    Toggle(tr("Music"), tr("Chiptune for the menu and each zone."), settings.music) { change(settings.copy(music = it)) }
+    Toggle(tr("Knucklebones talks"), tr("The die has opinions."), settings.chatter) { change(settings.copy(chatter = it)) }
+    Toggle(tr("Vibration"), tr("Haptic ticks and thuds."), settings.haptics) { change(settings.copy(haptics = it)) }
+    Toggle(tr("Screen shake"), tr("Shake on heavy hits."), settings.shake) { change(settings.copy(shake = it)) }
+    Toggle(tr("Fast animations"), tr("Turns resolve about twice as fast."), settings.fast) { change(settings.copy(fast = it)) }
+    Toggle(tr("Unlock everything"), tr("All heroes, relics and levels. For testing."), settings.unlockAll) {
         change(settings.copy(unlockAll = it))
     }
+    LanguageRow(settings.language) { change(settings.copy(language = it)) }
     var armed by remember { mutableStateOf(false) }
     OutlinedButton(
         onClick = { if (armed) { reset(); armed = false } else armed = true },
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = PixelShape(),
     ) {
         Text(
-            if (armed) "TAP AGAIN TO ERASE EVERYTHING" else "RESET PROGRESS",
+            if (armed) tr("TAP AGAIN TO ERASE EVERYTHING") else tr("RESET PROGRESS"),
             color = Palette.blood, fontWeight = FontWeight.Black,
         )
     }
-    Detail("Erases unlocks, codex and run history. The current run and these settings stay.")
+    Detail(tr("Erases unlocks, codex and run history. The current run and these settings stay."))
+}
+
+@Composable
+private fun LanguageRow(current: String, change: (String) -> Unit) {
+    Panel {
+        Title(tr("Language"))
+        Detail(tr("Auto follows your phone."))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("auto" to "Auto", "en" to "English", "pl" to "Polski").forEach { (code, label) ->
+                Text(
+                    label, fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, textAlign = TextAlign.Center,
+                    color = if (code == current) Palette.night else Palette.parchment,
+                    modifier = Modifier.weight(1f)
+                        .background(if (code == current) Palette.gold else Palette.stoneDark, PixelShape())
+                        .clickable { change(code) }
+                        .padding(vertical = 10.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,12 +25,12 @@ fun EventOverlay(game: GameState, onChoose: (Int) -> Unit, onLeave: () -> Unit) 
     val event = EventConfig.all.getValue(game.event ?: return)
     Scrim {
         Text("?", style = loud(60, Palette.gold))
-        Text(event.title.uppercase(), style = loud(28, Palette.gold))
+        Text(tr(event.title).uppercase(), style = loud(28, Palette.gold))
         Text(
-            event.text, fontSize = 15.sp, lineHeight = 18.sp, color = Palette.parchment, textAlign = TextAlign.Center,
+            tr(event.text), fontSize = 15.sp, lineHeight = 18.sp, color = Palette.parchment, textAlign = TextAlign.Center,
         )
         Text(
-            "HP ${game.playerHp}/${game.playerMaxHp} · GOLD ${game.gold}",
+            tr("HP %s/%s · GOLD %s", game.playerHp, game.playerMaxHp, game.gold),
             fontSize = 14.sp, fontWeight = FontWeight.Black, color = Palette.parchment,
         )
         val result = game.eventResult
@@ -44,9 +45,9 @@ fun EventOverlay(game: GameState, onChoose: (Int) -> Unit, onLeave: () -> Unit) 
                         .padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(choice.label, fontSize = 17.sp, fontWeight = FontWeight.Black, color = color)
+                    Text(tr(choice.label), fontSize = 17.sp, fontWeight = FontWeight.Black, color = color)
                     Text(
-                        choice.detail, fontSize = 13.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
+                        tr(choice.detail), fontSize = 13.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
                         color = Palette.parchment.copy(alpha = if (open) 0.85f else 0.4f),
                     )
                 }
@@ -54,7 +55,7 @@ fun EventOverlay(game: GameState, onChoose: (Int) -> Unit, onLeave: () -> Unit) 
         } else {
             Text(result, style = loud(22, Palette.parchment))
             Button(onClick = onLeave, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text("CONTINUE", fontWeight = FontWeight.Black)
+                Text(tr("CONTINUE"), fontWeight = FontWeight.Black)
             }
         }
     }

@@ -33,6 +33,8 @@ data class Settings(
     val chatter: Boolean = true,
     /** Opens all heroes, relics and levels, for testing. */
     val unlockAll: Boolean = false,
+    /** "en", "pl", or "auto" to follow the phone. */
+    val language: String = "auto",
 )
 
 /** Everything that outlives a run. */
@@ -195,6 +197,7 @@ object ProgressCodec {
             }
             put("sound", settings.sound); put("haptics", settings.haptics); put("shake", settings.shake)
             put("fast", settings.fast); put("music", settings.music); put("chatter", settings.chatter)
+            put("language", settings.language)
             put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll); put("tutorialSeen", tutorialSeen)
         }
         return StringWriter().also { p.store(it, null) }.toString()
@@ -234,6 +237,7 @@ object ProgressCodec {
                 sound = bool("sound", defaults.sound), haptics = bool("haptics", defaults.haptics),
                 shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast), music = bool("music", defaults.music),
                 chatter = bool("chatter", defaults.chatter),
+                language = p.getProperty("language") ?: defaults.language,
                 unlockAll = bool("unlockAll", defaults.unlockAll),
             ),
         )

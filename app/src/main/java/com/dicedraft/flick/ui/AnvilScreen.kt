@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,7 +50,7 @@ fun AnvilScreen(game: GameState, onStrike: (Int, Int) -> Unit, onBack: () -> Uni
             game.dice.forEach { die ->
                 Column(Modifier.fillMaxWidth().background(Palette.panel, PixelShape()).padding(8.dp)) {
                     Text(
-                        "${die.type.name} DIE${if (die.upgraded) " +" else ""}",
+                        tr("%s DIE", tr(die.type.name)) + if (die.upgraded) " +" else "",
                         fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.die(die.type),
                     )
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -76,7 +77,7 @@ fun AnvilScreen(game: GameState, onStrike: (Int, Int) -> Unit, onBack: () -> Uni
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (choice == null) {
-                Text("Tap a face.", fontSize = 14.sp, color = Palette.parchment.copy(alpha = 0.7f))
+                Text(tr("Tap a face."), fontSize = 14.sp, color = Palette.parchment.copy(alpha = 0.7f))
             } else {
                 val (die, _, side) = choice
                 val after = Faces.worked(side, work)
@@ -84,16 +85,16 @@ fun AnvilScreen(game: GameState, onStrike: (Int, Int) -> Unit, onBack: () -> Uni
                 Text("→", style = loud(30, Palette.gold))
                 DieFace(Die(die.id, die.type, after.value, stamp = after.stamp), 56.dp)
                 if (side.stamp != null && work != Work.REFORGE) {
-                    Text("replaces\n${side.stamp.name}", fontSize = 11.sp, color = Palette.blood)
+                    Text(tr("replaces\n%s", tr(side.stamp.name)), fontSize = 11.sp, color = Palette.blood)
                 }
             }
         }
         Button(
             onClick = { picked?.let { onStrike(it.first, it.second) } }, enabled = picked != null,
             shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(54.dp),
-        ) { Text("STRIKE", fontSize = 20.sp, fontWeight = FontWeight.Black) }
+        ) { Text(tr("STRIKE"), fontSize = 20.sp, fontWeight = FontWeight.Black) }
         OutlinedButton(onBack, Modifier.fillMaxWidth().height(46.dp), shape = PixelShape()) {
-            Text("BACK", fontWeight = FontWeight.Black)
+            Text(tr("BACK"), fontWeight = FontWeight.Black)
         }
     }
 }

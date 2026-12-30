@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -64,19 +65,19 @@ fun RunEndScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                if (game.victory) "DUNGEON CLEARED" else "YOU FELL",
+                if (game.victory) tr("DUNGEON CLEARED") else tr("YOU FELL"),
                 style = loud(36, if (game.victory) Palette.gold else Palette.blood),
             )
             Text(
-                if (game.victory) "Level ${game.level} conquered."
-                else "To ${EnemyConfig.all.getValue(game.enemy.id).name} · zone ${game.zone + 1}, step ${game.row + 1}",
+                if (game.victory) tr("Level %s conquered.", game.level)
+                else tr("To %s · zone %s, step %s", tr(EnemyConfig.all.getValue(game.enemy.id).name), game.zone + 1, game.row + 1),
                 fontSize = 14.sp, color = Palette.parchment, textAlign = TextAlign.Center,
             )
             if (!game.victory && game.enemy.hp > 0 && game.enemy.hp * 4 <= game.enemy.maxHp) {
-                Text("It had only ${game.enemy.hp} HP left!", style = loud(18, Palette.gold))
+                Text(tr("It had only %s HP left!", game.enemy.hp), style = loud(18, Palette.gold))
             }
             if (game.daily.isNotEmpty()) {
-                Text("DAILY RUN ${game.daily}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.shield)
+                Text(tr("DAILY RUN %s", game.daily), fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.shield)
             }
             if (progress.settings.chatter) {
                 Row(
@@ -93,9 +94,9 @@ fun RunEndScreen(
             Text("${count.value.toInt()}", style = loud(64, Palette.gold))
             if (done) {
                 when {
-                    progress.runs > 1 && total >= best -> Text("NEW BEST!", style = loud(26, Palette.charge))
+                    progress.runs > 1 && total >= best -> Text(tr("NEW BEST!"), style = loud(26, Palette.charge))
                     best > total -> Text(
-                        "${best - total} short of your best, $best",
+                        tr("%s short of your best, %s", best - total, best),
                         fontSize = 14.sp, color = Palette.parchment,
                     )
                 }
@@ -113,40 +114,40 @@ fun RunEndScreen(
                 }
             }
             Text(
-                "${game.turnsPlayed} turns · best turn ${game.bestTurn} damage · ${game.relics.size} relics",
+                tr("%s turns · best turn %s damage · %s relics", game.turnsPlayed, game.bestTurn, game.relics.size),
                 fontSize = 12.sp, color = Palette.parchment.copy(alpha = 0.8f),
             )
-            fresh.forEach { Text("UNLOCKED: ${unlockTitle(it)}", style = loud(20, Palette.gold)) }
+            fresh.forEach { Text(tr("UNLOCKED: %s", unlockTitle(it)), style = loud(20, Palette.gold)) }
             NextUnlock(progress)
             val clipboard = LocalClipboardManager.current
             var copied by remember { mutableStateOf(false) }
             OutlinedButton(
                 onClick = { clipboard.setText(AnnotatedString(game.seed)); copied = true },
                 shape = PixelShape(),
-            ) { Text(if (copied) "SEED COPIED" else "COPY SEED ${game.seed}", fontWeight = FontWeight.Black) }
+            ) { Text(if (copied) tr("SEED COPIED") else tr("COPY SEED %s", game.seed), fontWeight = FontWeight.Black) }
         }
         if (game.victory) {
             Button(
                 onClick = onKeepGoing,
                 shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("KEEP GOING · ENDLESS", fontSize = 18.sp, fontWeight = FontWeight.Black) }
+            ) { Text(tr("KEEP GOING · ENDLESS"), fontSize = 18.sp, fontWeight = FontWeight.Black) }
         }
         if (game.victory && game.level < progress.maxLevel && game.daily.isEmpty()) {
             Button(
                 onClick = { onPlay(game.hero, game.level + 1) },
                 shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("TRY LEVEL ${game.level + 1}", fontSize = 18.sp, fontWeight = FontWeight.Black) }
+            ) { Text(tr("TRY LEVEL %s", game.level + 1), fontSize = 18.sp, fontWeight = FontWeight.Black) }
         }
         Button(
             onClick = { onPlay(game.hero, game.level) },
             shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(60.dp),
-        ) { Text("PLAY AGAIN", fontSize = 22.sp, fontWeight = FontWeight.Black) }
+        ) { Text(tr("PLAY AGAIN"), fontSize = 22.sp, fontWeight = FontWeight.Black) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onOptions, Modifier.weight(1f).height(48.dp), shape = PixelShape()) {
-                Text("CHANGE HERO", fontWeight = FontWeight.Black)
+                Text(tr("CHANGE HERO"), fontWeight = FontWeight.Black)
             }
             OutlinedButton(onMenu, Modifier.weight(1f).height(48.dp), shape = PixelShape()) {
-                Text("MAIN MENU", fontWeight = FontWeight.Black)
+                Text(tr("MAIN MENU"), fontWeight = FontWeight.Black)
             }
         }
     }
@@ -160,10 +161,10 @@ private fun NextUnlock(progress: Progress) {
     val current = next.current(progress).coerceIn(0, next.target)
     Column(Modifier.fillMaxWidth().background(Palette.panel, PixelShape()).padding(12.dp)) {
         Text(
-            "NEXT UNLOCK: ${unlockTitle(next)} ($current/${next.target})",
+            tr("NEXT UNLOCK: %s (%s/%s)", unlockTitle(next), current, next.target),
             fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.parchment,
         )
-        Text(next.requirement, fontSize = 12.sp, color = Palette.parchment.copy(alpha = 0.8f))
+        Text(tr(next.requirement), fontSize = 12.sp, color = Palette.parchment.copy(alpha = 0.8f))
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(8.dp).background(Palette.stoneDark)) {
             Box(Modifier.fillMaxWidth(current.toFloat() / next.target).fillMaxHeight().background(Palette.gold))
         }

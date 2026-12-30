@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
@@ -122,7 +123,7 @@ fun DiceTray(
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Box(Modifier.alpha(0.3f)) { die(d, cell) }
                                             Text(
-                                                "STOLEN", fontSize = 10.sp,
+                                                tr("STOLEN"), fontSize = 10.sp,
                                                 fontWeight = FontWeight.Black, color = Palette.gold,
                                             )
                                         }
@@ -145,7 +146,7 @@ fun DiceTray(
         val hint = when {
             !drafting -> null
             selected != null ->
-                "${selected.type.name}: ${DiceConfig.description(selected.type, selected.upgraded)}"
+                "${tr(selected.type.name)}: ${DiceConfig.description(selected.type, selected.upgraded)}"
             else -> null
         }
         if (hint != null) {
@@ -158,7 +159,7 @@ fun DiceTray(
         if (drafting && hint == null) Box(Modifier.padding(bottom = 6.dp)) { bone() }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TrayButton(
-                Glyph.REROLL, "REROLL", "${game.rerollsLeft} left", Palette.gold,
+                Glyph.REROLL, tr("REROLL"), tr("%s left", game.rerollsLeft), Palette.gold,
                 enabled = drafting && game.rerollsLeft > 0 &&
                     game.dice.any { it.slot == null && !it.stolen && it.type != DieType.BONE },
                 onClick = onReroll, modifier = Modifier.weight(1f),
@@ -166,13 +167,13 @@ fun DiceTray(
             TrayButton(
                 Glyph.FLIP,
                 // Say what the flip would do before it is spent.
-                if (canFlip) "${selected!!.value} → ${selected.value - selected.face + Faces.turned(selected).face}" else "FLIP",
-                "${game.flips} left", Palette.charge,
+                if (canFlip) "${selected!!.value} → ${selected.value - selected.face + Faces.turned(selected).face}" else tr("FLIP"),
+                tr("%s left", game.flips), Palette.charge,
                 enabled = drafting && canFlip,
                 onClick = onFlip, modifier = Modifier.weight(1f),
             )
             TrayButton(
-                Glyph.SWORD, "END TURN", null, Palette.parchment,
+                Glyph.SWORD, tr("END TURN"), null, Palette.parchment,
                 enabled = drafting, onClick = onEndTurn, modifier = Modifier.weight(1.4f),
             )
         }

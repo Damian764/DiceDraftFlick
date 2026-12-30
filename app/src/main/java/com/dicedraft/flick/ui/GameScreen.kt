@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.Animatable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
@@ -93,7 +94,7 @@ fun GameScreen(viewModel: GameViewModel) {
             StepKind.GUARD -> particles.burst(heroAt, listOf(Palette.shield, Color.White), 14, unit * 35, unit)
             StepKind.HEAL, StepKind.OVERKILL -> particles.burst(
                 if (step.onEnemy) enemyAt else heroAt,
-                if ("GOLD" in step.text) listOf(Palette.gold, Color.White) else listOf(Color(0xFF6FCF7C)),
+                if (isGold(step.text)) listOf(Palette.gold, Color.White) else listOf(Color(0xFF6FCF7C)),
                 16, unit * 40, unit,
             )
             StepKind.CHARGE -> particles.burst(heroAt, listOf(Palette.charge, Color.White), 14, unit * 35, unit)
@@ -212,9 +213,9 @@ fun GameScreen(viewModel: GameViewModel) {
     var seenTip by rememberSaveable { mutableStateOf(0) }
     val tipKey = if (lesson == null && !ui.progress.tutorialSeen && ui.progress.runs == 0 && game.zone == 0 && game.row == 0 && drafting) game.turn else 0
     val tip = when (tipKey.takeIf { it != seenTip && said == null }) {
-        1 -> "Flick or drag each die into a slot. ATTACK hurts, GUARD blocks. Then END TURN."
-        2 -> "Two dice in one slot make combos: a PAIR (3+3) or a RUN (3+4)."
-        3 -> "The enemy shows its next hit. GUARD exactly that number to PARRY it back."
+        1 -> tr("Flick or drag each die into a slot. ATTACK hurts, GUARD blocks. Then END TURN.")
+        2 -> tr("Two dice in one slot make combos: a PAIR (3+3) or a RUN (3+4).")
+        3 -> tr("The enemy shows its next hit. GUARD exactly that number to PARRY it back.")
         else -> null
     }
     val picked = game.dice.find { it.id == ui.selectedDie && it.slot == null && !it.stolen }
@@ -277,21 +278,21 @@ fun GameScreen(viewModel: GameViewModel) {
             ) {
                 MenuButton(toMenu)
                 Text(
-                    if (ui.lesson != null) "TUTORIAL · ${ui.lesson!! + 1}/${Tutorial.lessons.size}"
-                    else "ZONE ${game.zone + 1} · STEP ${game.row + 1}/${MapConfig.rows.size}",
+                    if (ui.lesson != null) tr("TUTORIAL · %s/%s", ui.lesson!! + 1, Tutorial.lessons.size)
+                    else tr("ZONE %s · STEP %s/%s", game.zone + 1, game.row + 1, MapConfig.rows.size),
                     fontWeight = FontWeight.Black, color = Palette.parchment,
                 )
                 if (lesson != null) {
                     Text(
-                        "SKIP", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
+                        tr("SKIP"), fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
                         modifier = Modifier.background(Palette.parchment, PixelShape())
                             .clickable(onClickLabel = "Skip the tutorial", onClick = toMenu)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("GOLD: ${game.gold}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+                    Text(tr("GOLD: %s", game.gold), fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.gold)
                     Text(
-                        "MAP", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
+                        tr("MAP"), fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
                         modifier = Modifier.padding(start = 8.dp)
                             .background(Palette.gold, PixelShape())
                             .clickable(onClickLabel = "Show map") { showMap = true }
@@ -363,19 +364,19 @@ fun GameScreen(viewModel: GameViewModel) {
                         val forecast = if (!drafting) "" else buildList {
                             add(
                                 when {
-                                    preview.parry -> "PARRY ready"
+                                    preview.parry -> tr("PARRY ready")
                                     preview.dodgeChance > 0 ->
-                                        "${preview.dodgeChance}% dodge, else take ${preview.damageTaken}"
-                                    preview.damageTaken > 0 -> "You take ${preview.damageTaken}"
-                                    else -> "You take no damage"
+                                        tr("%s%% dodge, else take %s", preview.dodgeChance, preview.damageTaken)
+                                    preview.damageTaken > 0 -> tr("You take %s", preview.damageTaken)
+                                    else -> tr("You take no damage")
                                 },
                             )
                             if (preview.damageDealt > 0) {
-                                add(if (preview.damageDealt >= game.enemy.hp) "KILLS" else "deal ${preview.damageDealt}")
+                                add(if (preview.damageDealt >= game.enemy.hp) tr("KILLS") else tr("deal %s", preview.damageDealt))
                             }
-                            if (preview.healed > 0) add("+${preview.healed} HP")
-                            if (preview.gold > 0) add("+${preview.gold} gold")
-                            if (preview.burn > game.enemy.burn) add("burn ${preview.burn}")
+                            if (preview.healed > 0) add(tr("+%s HP", preview.healed))
+                            if (preview.gold > 0) add(tr("+%s gold", preview.gold))
+                            if (preview.burn > game.enemy.burn) add(tr("burn %s", preview.burn))
                         }.joinToString(" · ")
                         Text(forecast, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, color = Palette.parchment)
                     }
@@ -436,9 +437,9 @@ fun GameScreen(viewModel: GameViewModel) {
         if (lesson == null && drafting && game.turn == 1 && (boss || game.row == 0)) {
             LaunchedEffect(game.fightIndex) { if (boss) audio?.play(Sfx.BOSS) }
             Banner(
-                if (boss) "BOSS" else "ZONE ${game.zone + 1}",
-                if (boss) game.enemy.name + "\n" + EnemyConfig.all.getValue(game.enemy.id).rule
-                else ZoneConfig.of(game.zone).title,
+                if (boss) tr("BOSS") else tr("ZONE %s", game.zone + 1),
+                if (boss) tr(game.enemy.name) + "\n" + tr(EnemyConfig.all.getValue(game.enemy.id).rule)
+                else tr(ZoneConfig.of(game.zone).title),
                 if (boss) Palette.blood else Palette.gold,
                 game.fightIndex,
             )
@@ -532,13 +533,13 @@ private fun soundOf(step: ResolveStep, amount: Int): Sfx = when (step.kind) {
     StepKind.EVADE -> Sfx.REJECT
     StepKind.CHARGE, StepKind.WIND_UP -> Sfx.CHARGE
     StepKind.STUNNED, StepKind.INTERRUPT -> Sfx.STUN
-    StepKind.HEAL -> if ("GOLD" in step.text) Sfx.COIN else Sfx.HEAL
+    StepKind.HEAL -> if (isGold(step.text)) Sfx.COIN else Sfx.HEAL
     StepKind.OVERKILL -> Sfx.COIN
 }
 
 private fun colorOf(step: ResolveStep) = when (step.kind) {
     StepKind.GUARD -> Palette.shield
-    StepKind.HEAL -> if ("GOLD" in step.text) Palette.gold else Color(0xFF6FCF7C)
+    StepKind.HEAL -> if (isGold(step.text)) Palette.gold else Color(0xFF6FCF7C)
     StepKind.CHARGE, StepKind.STUNNED -> Palette.charge
     StepKind.EVADE, StepKind.DODGE, StepKind.PARRY, StepKind.INTERRUPT, StepKind.OVERKILL -> Palette.gold
     else -> Color(0xFFFF5A4A)
@@ -553,3 +554,6 @@ private fun slotOf(kind: StepKind): SlotType? = when (kind) {
     StepKind.PARRY -> SlotType.GUARD
     else -> null
 }
+
+/** Gold steps sound and look different from healing, in either language. */
+private fun isGold(text: String) = "GOLD" in text || "ZŁOT" in text

@@ -515,10 +515,10 @@ object GameEngine {
             playerHp = (state.playerHp + e.hp + maxOf(0, e.maxHp)).coerceIn(1, maxHp),
             flipBonus = state.flipBonus + e.flips,
         )
-        if (e.gold != 0) gains += "${signed(e.gold)} gold"
-        if (e.hp != 0) gains += "${signed(e.hp)} HP"
-        if (e.maxHp != 0) gains += "${signed(e.maxHp)} max HP"
-        if (e.flips != 0) gains += "+${e.flips} Flip per fight"
+        if (e.gold != 0) gains += tr("%s gold", signed(e.gold))
+        if (e.hp != 0) gains += tr("%s HP", signed(e.hp))
+        if (e.maxHp != 0) gains += tr("%s max HP", signed(e.maxHp))
+        if (e.flips != 0) gains += tr("+%s Flip per fight", e.flips)
         if (e.relic) {
             val pool = relicPool(next)
             val better = pool.filter { RelicConfig.all.getValue(it).tier != Tier.COMMON }
@@ -529,20 +529,20 @@ object GameEngine {
         if (e.upgradeDie) {
             val die = rng.pick(upgradeableDice(next))
             next = apply(next, upgrade(die))
-            gains += "${die.type.name.lowercase()} die upgraded"
+            gains += tr("%s die upgraded", tr(die.type.name).lowercase())
         }
         if (e.upgradeRelic) {
             val id = rng.pick(upgradeableRelics(next))
             next = upgradeRelic(next, id)
-            gains += "${RelicConfig.all.getValue(id).title} upgraded"
+            gains += tr("%s upgraded", tr(RelicConfig.all.getValue(id).title))
         }
         if (e.newDie) {
             val type = rng.pick(DieType.entries - DieType.STANDARD - DieType.BONE)
             next = apply(next, Reward.NewDie(type))
-            gains += "${type.name.lowercase()} die"
+            gains += tr("%s die", tr(type.name).lowercase())
         }
-        val verdict = if (choice.chance >= 100) "" else if (won) "Luck holds. " else "Bad throw. "
-        val summary = verdict + gains.joinToString(", ").ifEmpty { "You move on." }
+        val verdict = if (choice.chance >= 100) "" else if (won) tr("Luck holds. ") else tr("Bad throw. ")
+        val summary = verdict + gains.joinToString(", ").ifEmpty { tr("You move on.") }
         return next.copy(eventResult = summary, rngState = rng.state)
     }
 
