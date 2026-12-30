@@ -144,6 +144,8 @@ private fun nextText(game: GameState): String {
 @Composable
 fun EnemyZone(
     game: GameState, step: ResolveStep?, stepNumber: Int, preview: Preview, modifier: Modifier,
+    /** The line naming the enemy's following move. */
+    showNext: Boolean = true,
     /** Reports where the sprite stands, for sparks. */
     onPlaced: (Offset) -> Unit = {},
 ) {
@@ -192,7 +194,7 @@ fun EnemyZone(
             if (enemy.burn > 0) {
                 Text("BURNING ${enemy.burn}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A1F))
             }
-            Text(nextText(game), fontSize = 11.sp, color = Color(0xB3F4EBD8))
+            if (showNext) Text(nextText(game), fontSize = 11.sp, color = Color(0xB3F4EBD8))
             val def = EnemyConfig.all.getValue(enemy.id)
             if (def.rule.isNotEmpty()) {
                 Text(

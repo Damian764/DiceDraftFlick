@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 76 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 77 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -101,6 +101,11 @@ they play.
 0.15 changes from it: Rogue buffed; Frost cuts half its value; Vampire has lower faces; Double
 Down is a flat bonus; weaker relics, dice and stamps raised; Reforge makes an 8; the bone die
 bites for 2 per skull; bosses have a little more HP.
+
+## Tutorial (0.16)
+
+HOW TO PLAY in the menu is a guided fight of eight turns, one idea each (`engine/Tutorial.kt`).
+It runs on the real rules and never touches the saved run or unlocks.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

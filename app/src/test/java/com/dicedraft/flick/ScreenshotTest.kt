@@ -145,9 +145,9 @@ class ScreenshotTest {
     }
 
     /** The whole app, starting on the menu, with some history behind it. */
-    private fun menu(name: String, progress: Progress = sample(), then: () -> Unit = {}) {
+    private fun menu(name: String, progress: Progress = sample(), turn: Int = 3, then: () -> Unit = {}) {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        File(app.filesDir, "run.save").writeText(SaveCodec.encode(drafting().copy(turn = 3)))
+        File(app.filesDir, "run.save").writeText(SaveCodec.encode(drafting().copy(turn = turn)))
         File(app.filesDir, "progress.save").writeText(ProgressCodec.encode(progress))
         val viewModel = GameViewModel(app)
         compose.mainClock.autoAdvance = false
@@ -157,6 +157,65 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(800)
         compose.onRoot().captureRoboImage("build/screens/$name.png")
     }
+
+    private fun tutorial(name: String, then: (GameViewModel) -> Unit = {}) {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = GameViewModel(app)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { DiceDraftTheme { App(viewModel) } }
+        compose.runOnUiThread { viewModel.startTutorial() }
+        compose.mainClock.advanceTimeBy(2500)
+        then(viewModel)
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    /** Plays [count] lessons the right way, waiting for each turn to resolve. */
+    private fun playLessons(viewModel: GameViewModel, count: Int) {
+        val moves = listOf(
+            listOf(0 to SlotType.ATTACK, 1 to SlotType.ATTACK),
+            listOf(0 to SlotType.GUARD, 1 to SlotType.GUARD),
+            listOf(0 to SlotType.GUARD, 1 to SlotType.GUARD),
+            listOf(0 to SlotType.ATTACK, 2 to SlotType.ATTACK),
+            listOf(0 to SlotType.EVADE),
+            listOf(),
+            listOf(0 to SlotType.CHARGE),
+            listOf(0 to SlotType.ATTACK, 1 to SlotType.ATTACK),
+        )
+        for (index in 0 until count) {
+            compose.runOnUiThread {
+                if (index == 5) { viewModel.selectDie(0); viewModel.flip() }
+                moves[index].forEach { (die, slot) -> check(viewModel.assign(die, slot)) }
+                viewModel.endTurn()
+            }
+            repeat(100) {
+                compose.mainClock.advanceTimeBy(100)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            }
+        }
+    }
+
+    @Test fun tutorialStart() = tutorial("44-tutorial")
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun tutorialNudge() = tutorial("45-tutorial-nudge-small") { viewModel ->
+        compose.runOnUiThread { viewModel.endTurn() }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun tutorialFlip() = tutorial("46-tutorial-flip-small") { viewModel ->
+        playLessons(viewModel, 5)
+        check(viewModel.ui.value.lesson == 5) { "stuck at ${viewModel.ui.value.lesson}" }
+        compose.runOnUiThread { viewModel.selectDie(0) }
+    }
+
+    @Test fun tutorialDone() = tutorial("47-tutorial-done") { viewModel ->
+        playLessons(viewModel, 8)
+        check(viewModel.ui.value.tutorialOver) { "stuck at ${viewModel.ui.value.lesson}" }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun newcomerMenu() = menu("48-menu-newcomer-small", Progress(), turn = 1)
 
     private fun sample() = Progress(
         unlockedLevel = 1, runs = 4, wins = 1, bestFight = 21, bestZone = 3, parries = 3, dodges = 7,

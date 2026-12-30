@@ -9,6 +9,7 @@ import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Progress
 import com.dicedraft.flick.engine.Settings
 import com.dicedraft.flick.engine.Tracker
+import com.dicedraft.flick.engine.Tutorial
 import com.dicedraft.flick.engine.Unlock
 import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.model.*
@@ -30,6 +31,11 @@ data class UiState(
     /** Unlocked during this run, to announce when it ends. */
     val fresh: List<Unlock> = emptyList(),
     val screen: Screen = Screen.MENU,
+    /** Index of the tutorial lesson being played; null in a real run. */
+    val lesson: Int? = null,
+    /** END TURN was pressed before the lesson was done. */
+    val nudged: Boolean = false,
+    val tutorialOver: Boolean = false,
 )
 
 enum class Screen { MENU, GAME, NEW_RUN, CODEX, UNLOCKS, HISTORY, SETTINGS }
@@ -51,7 +57,28 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (game.phase == Phase.RESOLVING) apply(Action.Advance) else drive()
     }
 
-    fun show(screen: Screen) = _ui.update { it.copy(screen = screen, selectedDie = null) }
+    fun show(screen: Screen) {
+        if (screen != Screen.GAME) leaveTutorial()
+        _ui.update { it.copy(screen = screen, selectedDie = null) }
+    }
+
+    fun startTutorial() {
+        driver?.cancel()
+        keep(_ui.value.progress.copy(tutorialSeen = true))
+        _ui.value = UiState(
+            Tutorial.lessons.first().state, progress = _ui.value.progress, screen = Screen.GAME, lesson = 0,
+        )
+    }
+
+    /** Puts the saved run back. The tutorial never writes to it. */
+    private fun leaveTutorial() {
+        if (_ui.value.lesson == null) return
+        driver?.cancel()
+        val progress = _ui.value.progress
+        val saved = repository.load() ?: freshRun("", HeroId.KNIGHT, 0, progress)
+        _ui.value = UiState(saved, progress = progress, screen = _ui.value.screen)
+        if (saved.phase == Phase.RESOLVING) apply(Action.Advance) else drive()
+    }
 
     fun changeSettings(settings: Settings) = keep(_ui.value.progress.copy(settings = settings))
 
@@ -98,6 +125,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun start(create: (Progress) -> GameState) {
+        leaveTutorial()
         driver?.cancel()
         val progress = Tracker.abandon(_ui.value.progress, _ui.value.game, System.currentTimeMillis())
         val game = create(progress)
@@ -128,10 +156,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun endTurn() {
         val before = _ui.value.game
         if (before.phase != Phase.DRAFTING) return
+        val lesson = _ui.value.lesson
+        if (lesson != null && !Tutorial.lessons[lesson].done(before)) {
+            _ui.update { it.copy(nudged = true) }
+            return
+        }
         val result = GameEngine.reduce(before, Action.EndTurn)
         // Persist the outcome first, so closing the app mid-animation loses nothing.
-        repository.save(result.state)
-        keep(Tracker.observe(_ui.value.progress, before, result.state, result.steps, System.currentTimeMillis()))
+        if (lesson == null) {
+            repository.save(result.state)
+            keep(Tracker.observe(_ui.value.progress, before, result.state, result.steps, System.currentTimeMillis()))
+        }
         driver?.cancel()
         driver = viewModelScope.launch {
             // Keep the old numbers on screen until each step lands.
@@ -149,15 +184,23 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             // Let a kill be seen before the reward covers it.
             if (result.state.enemy.hp <= 0) delay(if (fast) 200 else 550)
             _ui.update { it.copy(step = null, stepNumber = 0) }
-            apply(Action.Advance)
+            if (lesson == null) apply(Action.Advance) else nextLesson(lesson + 1)
         }
+    }
+
+    private fun nextLesson(index: Int) = _ui.update {
+        val next = Tutorial.lessons.getOrNull(index)
+        if (next == null) it.copy(tutorialOver = true)
+        else it.copy(game = next.state, lesson = index, nudged = false, selectedDie = null)
     }
 
     private fun apply(action: Action) {
         val current = _ui.value.game
         val next = GameEngine.reduce(current, action).state
         if (next == current) return
-        _ui.update { it.copy(game = next, step = null, stepNumber = 0, selectedDie = null) }
+        _ui.update { it.copy(game = next, step = null, stepNumber = 0, selectedDie = null, nudged = false) }
+        // Placing and flipping in the tutorial change the screen and nothing else.
+        if (_ui.value.lesson != null) return
         repository.save(next)
         val progress = Tracker.observe(_ui.value.progress, current, next)
         if (progress != _ui.value.progress) keep(progress)

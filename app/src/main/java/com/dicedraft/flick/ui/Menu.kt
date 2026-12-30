@@ -81,7 +81,7 @@ fun App(viewModel: GameViewModel, audio: Audio? = null) {
         Crossfade(ui.screen, animationSpec = tween(180), label = "screen") { screen ->
         when (screen) {
             Screen.GAME -> GameScreen(viewModel)
-            Screen.MENU -> MainMenu(ui, viewModel::show, viewModel::dailyRun)
+            Screen.MENU -> MainMenu(ui, viewModel::show, viewModel::dailyRun, viewModel::startTutorial)
             Screen.NEW_RUN -> Page("NEW RUN", menu) {
                 val game = ui.game
                 SeedPanel(game, ui.progress, confirm = inProgress(game), onNewRun = viewModel::newRun)
@@ -103,8 +103,10 @@ private fun inProgress(game: GameState) =
 private fun heroName(hero: HeroId) = HeroConfig.all.getValue(hero).title
 
 @Composable
-private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Unit) {
+private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Unit, tutorial: () -> Unit) {
     val game = ui.game
+    // Someone who has never played is led to the tutorial, not to an untouched "continue".
+    val newcomer = !ui.progress.tutorialSeen && ui.progress.runs == 0 && !inProgress(game)
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(Date()) }
     var armed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Palette.night)) {
@@ -128,7 +130,8 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Uni
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (game.phase != Phase.GAME_OVER) {
+                if (newcomer) MenuItem("HOW TO PLAY", primary = true, onClick = tutorial)
+                if (game.phase != Phase.GAME_OVER && !newcomer) {
                     MenuItem("CONTINUE", primary = true) { show(Screen.GAME) }
                     Text(
                         "${heroName(game.hero)} · Level ${game.level} · Zone ${game.zone + 1}, step ${game.row + 1} · " +
@@ -153,6 +156,7 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Uni
                     MenuItem("CODEX", Modifier.weight(1f)) { show(Screen.CODEX) }
                     MenuItem("UNLOCKS", Modifier.weight(1f)) { show(Screen.UNLOCKS) }
                 }
+                if (!newcomer) MenuItem("HOW TO PLAY", onClick = tutorial)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MenuItem("HISTORY", Modifier.weight(1f)) { show(Screen.HISTORY) }
                     MenuItem("SETTINGS", Modifier.weight(1f)) { show(Screen.SETTINGS) }

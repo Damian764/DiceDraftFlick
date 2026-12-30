@@ -8,6 +8,7 @@ import com.dicedraft.flick.engine.Score
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.Tutorial
 import com.dicedraft.flick.engine.MapGen
 import com.dicedraft.flick.engine.RunOutcome
 import com.dicedraft.flick.engine.Progress
@@ -247,6 +248,27 @@ class GameEngineTest {
         assertEquals(14, Combat.preview(s).guard)
         assertTrue(Combat.preview(s).parry)
         assertEquals(100 - 7, s.end().enemy.hp)
+    }
+
+    /** Each lesson can be finished with its own dice, is not finished already, and kills only at the end. */
+    @Test fun everyTutorialLessonCanBeFinished() {
+        for ((index, lesson) in Tutorial.lessons.withIndex()) {
+            assertFalse(lesson.title, lesson.done(lesson.state))
+            var frontier = listOf(lesson.state)
+            var solved: GameState? = null
+            repeat(4) {
+                frontier = frontier.flatMap { s ->
+                    s.dice.flatMap { die ->
+                        SlotType.entries.mapNotNull { GameEngine.hypothetical(s, die.id, it) } +
+                            listOf(GameEngine.reduce(s, Action.Flip(die.id)).state).filter { it != s }
+                    }
+                }.distinct()
+                solved = solved ?: frontier.firstOrNull { lesson.done(it) }
+            }
+            val end = GameEngine.reduce(solved!!, Action.EndTurn).state
+            assertTrue(lesson.title, end.playerHp > 0)
+            assertEquals(lesson.title, index == Tutorial.lessons.lastIndex, end.enemy.hp <= 0)
+        }
     }
 
     @Test fun prismPairsWithAnything() {

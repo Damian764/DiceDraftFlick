@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import com.dicedraft.flick.engine.Banter
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
+import com.dicedraft.flick.engine.Tutorial
 import com.dicedraft.flick.feedback.Sfx
 import com.dicedraft.flick.feedback.thud
 import com.dicedraft.flick.feedback.tick
@@ -50,6 +51,7 @@ fun GameScreen(viewModel: GameViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val game = ui.game
     val step = ui.step
+    val lesson = ui.lesson?.let { Tutorial.lessons[it] }
     val haptics = LocalHapticFeedback.current
     val settings = ui.progress.settings
     val audio = LocalAudio.current
@@ -168,7 +170,7 @@ fun GameScreen(viewModel: GameViewModel) {
     var toss by remember { mutableStateOf<Toss?>(null) }
     var said by remember { mutableStateOf<String?>(null) }
     fun say(line: String?) {
-        if (settings.chatter && line != null) said = line
+        if (settings.chatter && line != null && lesson == null) said = line
     }
     fun remark(moment: Banter.Moment, chance: Int = 100) {
         if (Random.nextInt(100) < chance) say(Banter.line(moment, Random.nextInt(1000)))
@@ -208,7 +210,7 @@ fun GameScreen(viewModel: GameViewModel) {
 
     // Three hints across the opening turns of the very first run.
     var seenTip by rememberSaveable { mutableStateOf(0) }
-    val tipKey = if (ui.progress.runs == 0 && game.zone == 0 && game.row == 0 && drafting) game.turn else 0
+    val tipKey = if (lesson == null && !ui.progress.tutorialSeen && ui.progress.runs == 0 && game.zone == 0 && game.row == 0 && drafting) game.turn else 0
     val tip = when (tipKey.takeIf { it != seenTip && said == null }) {
         1 -> "Flick or drag each die into a slot. ATTACK hurts, GUARD blocks. Then END TURN."
         2 -> "Two dice in one slot make combos: a PAIR (3+3) or a RUN (3+4)."
@@ -275,10 +277,18 @@ fun GameScreen(viewModel: GameViewModel) {
             ) {
                 MenuButton(toMenu)
                 Text(
-                    "ZONE ${game.zone + 1} · STEP ${game.row + 1}/${MapConfig.rows.size}",
+                    if (ui.lesson != null) "TUTORIAL · ${ui.lesson!! + 1}/${Tutorial.lessons.size}"
+                    else "ZONE ${game.zone + 1} · STEP ${game.row + 1}/${MapConfig.rows.size}",
                     fontWeight = FontWeight.Black, color = Palette.parchment,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (lesson != null) {
+                    Text(
+                        "SKIP", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
+                        modifier = Modifier.background(Palette.parchment, PixelShape())
+                            .clickable(onClickLabel = "Skip the tutorial", onClick = toMenu)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("GOLD: ${game.gold}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.gold)
                     Text(
                         "MAP", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.night,
@@ -299,9 +309,14 @@ fun GameScreen(viewModel: GameViewModel) {
             }
 
             Box(Modifier.weight(0.35f).fillMaxWidth()) {
-                EnemyZone(game, step, ui.stepNumber, preview, Modifier.matchParentSize()) { enemyAt = it }
+                EnemyZone(
+                    game, step, ui.stepNumber, preview, Modifier.matchParentSize(), showNext = lesson == null,
+                ) { enemyAt = it }
                 said?.let { line ->
                     SpeechBubble(line, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp)) { said = null }
+                }
+                if (lesson != null && !ui.tutorialOver) {
+                    LessonCard(lesson, ui.nudged, Modifier.align(Alignment.BottomCenter).padding(6.dp))
                 }
                 if (tip != null) TipCard(tip, Modifier.align(Alignment.BottomCenter).padding(6.dp)) { seenTip = tipKey }
                 // Owned relics, down the side. Tap to read them.
@@ -400,7 +415,7 @@ fun GameScreen(viewModel: GameViewModel) {
                 onFlip = { haptics.thud(); audio?.play(Sfx.FLIP); viewModel.flip() },
                 die = { die, size -> dieView(die, size.value.toInt()) },
                 modifier = Modifier.weight(0.32f).fillMaxWidth(),
-                bone = { BoneStrip(game, ::throwBone) },
+                bone = { if (lesson == null) BoneStrip(game, ::throwBone) },
             )
         }
 
@@ -418,7 +433,7 @@ fun GameScreen(viewModel: GameViewModel) {
 
         // Name the boss, or the zone as it opens.
         val boss = game.enemy.id == ZoneConfig.of(game.zone).boss && !game.elite
-        if (drafting && game.turn == 1 && (boss || game.row == 0)) {
+        if (lesson == null && drafting && game.turn == 1 && (boss || game.row == 0)) {
             LaunchedEffect(game.fightIndex) { if (boss) audio?.play(Sfx.BOSS) }
             Banner(
                 if (boss) "BOSS" else "ZONE ${game.zone + 1}",
@@ -475,6 +490,7 @@ fun GameScreen(viewModel: GameViewModel) {
             }
         }
         if (help) HelpOverlay(game) { help = false }
+        if (ui.tutorialOver) TutorialDone(onPlay = { viewModel.show(Screen.NEW_RUN) }, onMenu = toMenu)
         toss?.let {
             TossOverlay(it, settings.fast) { result ->
                 toss = null

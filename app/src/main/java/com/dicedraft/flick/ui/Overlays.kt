@@ -1,5 +1,8 @@
 package com.dicedraft.flick.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.border
+import com.dicedraft.flick.engine.Lesson
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -206,6 +209,45 @@ fun HelpOverlay(game: GameState, onClose: () -> Unit) = Scrim {
     RulesContent()
     Button(onClick = onClose, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text("BACK TO THE FIGHT", fontWeight = FontWeight.Black)
+    }
+}
+
+/** What to do now, over the enemy's half of the screen. */
+@Composable
+fun LessonCard(lesson: Lesson, nudged: Boolean, modifier: Modifier) {
+    Column(
+        modifier.fillMaxWidth().background(Color(0xF21C222E), PixelShape())
+            .border(2.dp, Palette.gold, PixelShape())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(lesson.title, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+        Text(lesson.text, fontSize = 13.sp, lineHeight = 15.sp, color = Palette.parchment, textAlign = TextAlign.Center)
+        if (nudged) {
+            Text(
+                lesson.nudge, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black,
+                color = Color(0xFFFF8A5A), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/** The end of the guided fight, with the few things it did not show. */
+@Composable
+fun TutorialDone(onPlay: () -> Unit, onMenu: () -> Unit) = Scrim {
+    Text("YOU'RE READY", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+    Text(
+        "A run is three zones, each ending in a boss. Win fights to pick new dice and relics.\n\n" +
+            "In a real fight Knucklebones, the talking die, offers an extra die for the turn. " +
+            "Roll a skull and it bites.\n\n" +
+            "The ? button in a fight has every rule.",
+        fontSize = 14.sp, lineHeight = 18.sp, color = Palette.parchment, textAlign = TextAlign.Center,
+    )
+    Button(onClick = onPlay, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text("START A RUN", fontWeight = FontWeight.Black)
+    }
+    OutlinedButton(onClick = onMenu, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        Text("MENU", fontWeight = FontWeight.Black)
     }
 }
 
