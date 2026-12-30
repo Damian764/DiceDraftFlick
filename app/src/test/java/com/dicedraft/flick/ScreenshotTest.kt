@@ -6,6 +6,7 @@ import android.app.Application
 import android.os.Looper
 import java.time.Duration
 import org.robolectric.Shadows.shadowOf
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -360,6 +361,16 @@ class ScreenshotTest {
         } finally {
             Lang.phonePolish = false
         }
+    }
+
+    /** Picking Polski in Settings turns the screen Polish at once. */
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun languageSwitch() = menu("60-language-switch-small") {
+        tap("SETTINGS")
+        compose.onNodeWithText("Polski").performScrollTo()
+        compose.mainClock.advanceTimeBy(500)
+        tap("Polski")
+        compose.onNodeWithText("Język").performScrollTo()
     }
 
     @Test fun start() = capture("1-start", drafting())
