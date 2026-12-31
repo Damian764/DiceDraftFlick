@@ -61,6 +61,8 @@ data class Progress(
     val settings: Settings = Settings(),
     /** The guided fight has been opened, so the menu stops pushing it. */
     val tutorialSeen: Boolean = false,
+    /** The opening story has been read. */
+    val storySeen: Boolean = false,
 ) {
     val totalKills: Int get() = kills.values.sum()
 
@@ -198,7 +200,7 @@ object ProgressCodec {
             put("sound", settings.sound); put("haptics", settings.haptics); put("shake", settings.shake)
             put("fast", settings.fast); put("music", settings.music); put("chatter", settings.chatter)
             put("language", settings.language)
-            put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll); put("tutorialSeen", tutorialSeen)
+            put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll); put("tutorialSeen", tutorialSeen); put("storySeen", storySeen)
         }
         return StringWriter().also { p.store(it, null) }.toString()
     }
@@ -233,6 +235,7 @@ object ProgressCodec {
             dailyDate = p.getProperty("dailyDate").orEmpty(), dailyScore = int("dailyScore"),
             bestFight = int("best"), bestZone = int("bestZone"), history = history,
             tutorialSeen = bool("tutorialSeen", false),
+            storySeen = bool("storySeen", false),
             settings = Settings(
                 sound = bool("sound", defaults.sound), haptics = bool("haptics", defaults.haptics),
                 shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast), music = bool("music", defaults.music),

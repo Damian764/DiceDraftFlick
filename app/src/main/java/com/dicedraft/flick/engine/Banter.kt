@@ -51,6 +51,8 @@ object Banter {
 
     fun boss(id: EnemyId): String? = bosses[id]?.let { tr(it) }
 
+    private val MILESTONES = setOf(10, 25, 50, 100)
+
     /** The first thing he says in a run, shaped by how the last one went. */
     fun greeting(progress: Progress, game: GameState): String {
         val last = progress.history.firstOrNull()
@@ -58,6 +60,7 @@ object Banter {
             game.daily.isNotEmpty() -> tr("Daily table. Everyone gets the same cards. Well, dice.")
             last == null ->
                 tr("Psst. I'm Knucklebones. Flick my die: numbers join your hand. The skull bites.")
+            progress.runs + 1 in MILESTONES -> tr("Loop %s. You won't remember them all. I do.", progress.runs + 1)
             last.outcome == RunOutcome.WON -> tr("You again, champion? Let's make it interesting.")
             last.outcome == RunOutcome.ABANDONED -> tr("Walked away from the last table, did we?")
             last.enemy == EnemyId.THORNBACK -> tr("Back already? The Golem sends his regards.")

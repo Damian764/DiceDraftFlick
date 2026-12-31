@@ -86,7 +86,9 @@ fun App(viewModel: GameViewModel, audio: Audio? = null) {
         Crossfade(ui.screen, animationSpec = tween(180), label = "screen") { screen ->
         when (screen) {
             Screen.GAME -> GameScreen(viewModel)
-            Screen.MENU -> MainMenu(ui, viewModel::show, viewModel::dailyRun, viewModel::startTutorial)
+            Screen.MENU ->
+                if (ui.progress.storySeen) MainMenu(ui, viewModel::show, viewModel::dailyRun, viewModel::startTutorial)
+                else Story(viewModel::closeStory)
             Screen.NEW_RUN -> Page(tr("NEW RUN"), menu) {
                 val game = ui.game
                 SeedPanel(game, ui.progress, confirm = inProgress(game), onNewRun = viewModel::newRun)
@@ -126,6 +128,9 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Uni
                 Spacer(Modifier.weight(0.3f))
                 Text("DICE-DRAFT", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Palette.parchment)
                 Text("FLICK", fontSize = 56.sp, fontWeight = FontWeight.Black, color = Palette.gold)
+                if (ui.progress.runs > 0) {
+                    Text(tr("LOOP %s", ui.progress.runs + 1), fontSize = 14.sp, fontWeight = FontWeight.Black, color = Palette.parchment)
+                }
                 Row(Modifier.weight(0.7f).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     HeroArt(Modifier.weight(1f).heightIn(max = 110.dp).fillMaxHeight(), game.hero)
                     EnemyArt(game.enemy.id, Modifier.weight(1f).heightIn(max = 110.dp).fillMaxHeight())
@@ -285,7 +290,13 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
             CodexTab.RULES -> Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { RulesContent() }
+            ) {
+                Panel {
+                    Title(tr("THE LOOP"), Palette.gold)
+                    Detail(storyText())
+                }
+                RulesContent()
+            }
         }
     }
 }

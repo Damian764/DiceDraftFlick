@@ -5,6 +5,20 @@ import com.dicedraft.flick.config.Rules
 /** Every line of the game in Polish, keyed by the English. Change the wording here. */
 internal object Polish {
     val text: Map<String, String> = mapOf(
+        "LOOP %s" to
+            "PĘTLA %s",
+        "THE LOOP" to
+            "PĘTLA",
+        "WAKE UP" to
+            "OBUDŹ SIĘ",
+        "Time turns back. Loop %s begins." to
+            "Czas się cofa. Zaczyna się pętla %s.",
+        "You got out. By morning you are at the bottom again: loop %s." to
+            "Udało się wyjść. O świcie znów budzisz się na dnie: pętla %s.",
+        "Loop %s. You won't remember them all. I do." to
+            "Pętla %s. Wszystkich nie spamiętasz. Ja tak.",
+        "The only way out of this dungeon leads past the Ember Drake.\n\nFall, and time turns back. You wake at the bottom, at the same hour, as if nothing happened.\n\nOnly one thing remembers: a talking die called Knucklebones. The Drake swallowed the rest of him, and he wants it back." to
+            "Jedyne wyjście z tych lochów prowadzi obok Żarowego Smoka.\n\nWystarczy polec, a czas się cofa. Budzisz się na dnie, o tej samej godzinie, jakby nic się nie stało.\n\nPamięta tylko jedno: gadająca kość zwana Kościejem. Smok połknął resztę Kościeja, a ten chce ją odzyskać.",
         "STANDARD" to
             "ZWYKŁA",
         "HEAVY" to
@@ -861,16 +875,8 @@ internal object Polish {
             "WYCZYŚĆ POSTĘPY",
         "Erases unlocks, codex and run history. The current run and these settings stay." to
             "Kasuje odblokowania, kodeks i historię. Obecna wyprawa i ustawienia zostają.",
-        "REST" to
-            "ODPOCZYNEK",
-        "TRAIN" to
-            "TRENING",
         "SHOP" to
             "SKLEP",
-        "LOOT" to
-            "ŁUP",
-        "FORGE" to
-            "KUŹNIA",
         "ELITE %s" to
             "ELITA: %s",
         "%s A bit tougher. More gold, +%s max HP, rare relic." to

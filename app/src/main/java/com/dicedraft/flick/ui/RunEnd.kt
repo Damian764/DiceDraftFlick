@@ -73,6 +73,11 @@ fun RunEndScreen(
                 else tr("To %s · zone %s, step %s", tr(EnemyConfig.all.getValue(game.enemy.id).name), game.zone + 1, game.row + 1),
                 fontSize = 14.sp, color = Palette.parchment, textAlign = TextAlign.Center,
             )
+            Text(
+                if (game.victory) tr("You got out. By morning you are at the bottom again: loop %s.", progress.runs + 1)
+                else tr("Time turns back. Loop %s begins.", progress.runs + 1),
+                fontSize = 13.sp, color = Palette.shield, textAlign = TextAlign.Center,
+            )
             if (!game.victory && game.enemy.hp > 0 && game.enemy.hp * 4 <= game.enemy.maxHp) {
                 Text(tr("It had only %s HP left!", game.enemy.hp), style = loud(18, Palette.gold))
             }

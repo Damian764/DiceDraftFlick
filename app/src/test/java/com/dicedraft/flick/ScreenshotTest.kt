@@ -222,9 +222,25 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
-    fun newcomerMenu() = menu("48-menu-newcomer-small", Progress(), turn = 1)
+    fun newcomerMenu() = menu("48-menu-newcomer-small", Progress(storySeen = true), turn = 1)
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun story() = menu("61-story-small", Progress(), turn = 1)
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishStory() = menu("62-pl-story-small", Progress(settings = Settings(language = "pl")), turn = 1)
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishMap() = polishCapture("63-pl-map-small", drafting().copy(phase = Phase.PATH)) {
+        compose.onNodeWithContentDescription("map 1 0").performClick()
+    }
+
+    @Test fun frozenMap() = capture("64-map-zone2", drafting().copy(phase = Phase.PATH, zone = 1))
+
+    @Test fun emberMap() = capture("65-map-zone3", drafting().copy(phase = Phase.PATH, zone = 2, row = 4))
 
     private fun sample() = Progress(
+        storySeen = true,
         unlockedLevel = 1, runs = 4, wins = 1, bestFight = 21, bestZone = 3, parries = 3, dodges = 7,
         kills = mapOf(EnemyId.GOBLIN to 6, EnemyId.JINX to 4, EnemyId.THORNBACK to 2),
         seenEnemies = setOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.THORNBACK),

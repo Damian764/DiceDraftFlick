@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -55,16 +56,6 @@ private fun colorOf(kind: NodeKind) = when (kind) {
     NodeKind.EVENT -> Palette.shield
 }
 
-private fun symbolOf(kind: NodeKind) = when (kind) {
-    NodeKind.REST -> tr("REST")
-    NodeKind.TRAIN -> tr("TRAIN")
-    NodeKind.SHOP -> tr("SHOP")
-    NodeKind.TREASURE -> tr("LOOT")
-    NodeKind.FORGE -> tr("FORGE")
-    NodeKind.EVENT -> "?"
-    else -> null
-}
-
 private fun describe(node: MapNode, game: GameState): Pair<String, String> {
     val enemy = EnemyConfig.all.getValue(node.enemy)
     return when (node.kind) {
@@ -94,6 +85,7 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
         val top = (maxHeight - ROW * map.size) / 2
         fun x(node: MapNode) = width * ((node.col + 1f) / (map[node.row].size + 1f))
         fun y(node: MapNode) = top + ROW * (map.size - 1 - node.row) + ROW / 2
+        MapFloor(game.zone % ZoneConfig.all.size, Modifier.matchParentSize().clip(PixelShape()))
         Canvas(Modifier.matchParentSize()) {
             map.flatten().forEach { node ->
                 node.next.forEach { col ->
@@ -112,23 +104,22 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
             val here = node.row == game.row && node.col == game.col
             val reachable = node in open
             val color = colorOf(node.kind)
+            // Rooms left behind go dim, but stay solid so the paths do not show through.
+            val faded = !(here || reachable || node.row > game.row)
+            val edge = if (here) Palette.gold else color
             Box(
                 Modifier
                     .offset(x(node) - NODE / 2, y(node) - NODE / 2)
                     .size(NODE)
-                    .alpha(if (here || reachable || node.row > game.row) 1f else 0.35f)
                     .background(if (node == selected) Color(0xFF4A3A1C) else Palette.panel, PixelShape())
-                    .border(if (reachable || here) 3.dp else 1.dp, if (here) Palette.gold else color, PixelShape())
+                    .border(if (reachable || here) 3.dp else 1.dp, if (faded) edge.copy(alpha = 0.3f) else edge, PixelShape())
                     .semantics { contentDescription = "map ${node.row} ${node.col}" }
                     .clickable { onSelect(node) },
                 contentAlignment = Alignment.Center,
             ) {
-                val symbol = symbolOf(node.kind)
-                if (symbol == null) {
-                    EnemyArt(node.enemy, Modifier.size(NODE * 0.8f), animate = false)
-                } else {
-                    Text(symbol, fontSize = 10.sp, fontWeight = FontWeight.Black, color = color)
-                }
+                val art = Modifier.size(NODE * 0.8f).alpha(if (faded) 0.35f else 1f)
+                val room = roomSprite(node.kind)
+                if (room == null) EnemyArt(node.enemy, art, animate = false) else PixelSprite(room, art)
             }
         }
     }

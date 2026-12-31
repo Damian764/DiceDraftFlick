@@ -114,6 +114,10 @@ either one. All Polish wording is in `engine/Polish.kt`, keyed by the English li
 corrected in one place; `PolishTest` fails when a line has no translation. The pixel font had no
 Polish letters apart from ó, so `tools/polish_font.py` draws them on its own pixel grid.
 
+## The loop (0.18)
+
+The story, the loop counter and a map drawn as rooms. What comes next is in `ROADMAP.md`.
+
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.
 The Charge meter holds 20 and you heal 6 between fights.
