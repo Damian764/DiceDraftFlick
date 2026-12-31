@@ -22,10 +22,7 @@ enum class CampItem(val npc: Npc, val price: Int, val relic: RelicId? = null, va
 
 object Camp {
     /** Echoes are what a run leaves behind when time turns back. */
-    fun echoes(game: GameState): Int {
-        val fights = if (game.victory) game.fightIndex + 1 else game.fightIndex
-        return fights + game.zone * 5 + if (game.victory) 10 else 0
-    }
+    fun echoes(game: GameState): Int = game.kills + game.zone * 5 + if (game.victory) 10 else 0
 
     /** Whoever this step brought home: taking any offer counts, walking past does not. */
     fun rescue(before: GameState, after: GameState): Npc? {

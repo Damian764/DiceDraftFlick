@@ -66,6 +66,12 @@ class ScreenshotTest {
         drafting().copy(phase = Phase.EVENT, event = EventId.SPRING, eventResult = "Healed 14 HP."),
     )
 
+    @Test fun eventRescue() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        File(app.filesDir, "progress.save").writeText(ProgressCodec.encode(campers()))
+        capture("73-event-rescue", drafting().copy(phase = Phase.EVENT, event = EventId.SMITH, eventResult = "Healed 14 HP."))
+    }
+
     private fun fallen() = drafting().copy(
         phase = Phase.GAME_OVER, victory = false, kills = 7, damageDealt = 412, bestTurn = 31,
         turnsPlayed = 29, gold = 54, playerHp = 0,
