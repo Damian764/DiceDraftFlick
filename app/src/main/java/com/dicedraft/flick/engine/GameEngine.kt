@@ -388,7 +388,7 @@ object GameEngine {
     }
 
     private fun relicPool(state: GameState): List<RelicId> =
-        RelicId.entries.filter { it !in state.relics && it !in state.lockedRelics }
+        RelicId.entries.filter { it !in state.relics && it !in state.lockedRelics && it !in RelicConfig.mapRelics }
 
     private fun gain(state: GameState, relic: RelicId): GameState {
         val hp = if (relic == RelicId.VITALITY) RelicConfig.all.getValue(relic).value else 0
@@ -557,7 +557,7 @@ object GameEngine {
     )
 
     fun canRerollShop(state: GameState): Boolean =
-        state.phase == Phase.SHOP && state.gold >= rerollCost(state) && state.shop.any { it != null }
+        state.phase == Phase.SHOP && state.gold >= rerollCost(state) && state.shop.take(Rules.SHOP_SLOTS).any { it != null }
 
     private fun buy(state: GameState, slot: Int): GameState {
         if (state.phase != Phase.SHOP) return state
@@ -572,15 +572,17 @@ object GameEngine {
         if (!canRerollShop(state)) return state
         val rng = Rng(state.rngState)
         val pool = relicPool(state)
-        val shown = state.shop.filterNotNull().toSet()
-        val wanted = state.shop.count { it != null }
+        // The map shelf keeps its item; only the relic slots are restocked.
+        val slots = state.shop.take(Rules.SHOP_SLOTS)
+        val shown = slots.filterNotNull().toSet()
+        val wanted = slots.count { it != null }
         // Fresh relics first; repeat old ones only if the pool runs dry.
         val fresh = draw(rng, pool - shown, wanted)
         val stock = (fresh + draw(rng, shown.toList(), wanted - fresh.size)).iterator()
         return state.copy(
             gold = state.gold - rerollCost(state),
             shopRerolls = state.shopRerolls + 1,
-            shop = state.shop.map { if (it == null || !stock.hasNext()) null else stock.next() },
+            shop = slots.map { if (it == null || !stock.hasNext()) null else stock.next() } + state.shop.drop(Rules.SHOP_SLOTS),
             rngState = rng.state,
         )
     }
@@ -600,9 +602,10 @@ object GameEngine {
             NodeKind.SHOP -> {
                 val rng = Rng(Seeds.mix(state.seed, place(state, node.row), node.col, -2))
                 val stock = draw(rng, relicPool(state), Rules.SHOP_SLOTS)
+                val tool = draw(rng, RelicConfig.mapRelics.filter { it !in state.relics }, 1)
                 moved.copy(
                     phase = Phase.SHOP, shopRerolls = 0, rngState = rng.state,
-                    shop = List(Rules.SHOP_SLOTS) { stock.getOrNull(it) },
+                    shop = List(Rules.SHOP_SLOTS) { stock.getOrNull(it) } + tool,
                 )
             }
             NodeKind.EVENT -> {

@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 82 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 84 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -117,6 +117,12 @@ Polish letters apart from ó, so `tools/polish_font.py` draws them on its own pi
 ## The loop (0.18)
 
 The story, the loop counter and a map drawn as rooms. What comes next is in `ROADMAP.md`.
+
+## Fog of war (0.19)
+
+The map is lit two floors ahead, plus the boss (`engine/Fog.kt`). Two relics light more: the Lantern
+and the Treasure Map. They are never fight rewards; each shop sells one on an extra shelf, so they
+do not dilute combat relics (simulated win rates are unchanged).
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

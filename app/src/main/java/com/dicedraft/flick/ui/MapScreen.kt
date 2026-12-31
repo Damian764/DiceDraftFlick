@@ -34,6 +34,7 @@ import com.dicedraft.flick.config.EnemyConfig
 import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.config.ZoneConfig
+import com.dicedraft.flick.engine.Fog
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.MapGen
 import com.dicedraft.flick.engine.Progress
@@ -102,8 +103,9 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
         }
         map.flatten().forEach { node ->
             val here = node.row == game.row && node.col == game.col
+            val lit = Fog.visible(game, node)
             val reachable = node in open
-            val color = colorOf(node.kind)
+            val color = if (lit) colorOf(node.kind) else Palette.stone
             // Rooms left behind go dim, but stay solid so the paths do not show through.
             val faded = !(here || reachable || node.row > game.row)
             val edge = if (here) Palette.gold else color
@@ -111,7 +113,7 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
                 Modifier
                     .offset(x(node) - NODE / 2, y(node) - NODE / 2)
                     .size(NODE)
-                    .background(if (node == selected) Color(0xFF4A3A1C) else Palette.panel, PixelShape())
+                    .background(if (node == selected) Color(0xFF4A3A1C) else if (lit) Palette.panel else Color(0xF20A0C12), PixelShape())
                     .border(if (reachable || here) 3.dp else 1.dp, if (faded) edge.copy(alpha = 0.3f) else edge, PixelShape())
                     .semantics { contentDescription = "map ${node.row} ${node.col}" }
                     .clickable { onSelect(node) },
@@ -119,7 +121,10 @@ private fun RunMap(game: GameState, selected: MapNode?, modifier: Modifier, onSe
             ) {
                 val art = Modifier.size(NODE * 0.8f).alpha(if (faded) 0.35f else 1f)
                 val room = roomSprite(node.kind)
-                if (room == null) EnemyArt(node.enemy, art, animate = false) else PixelSprite(room, art)
+                // A room in the dark is just a dark square.
+                if (lit) {
+                    if (room == null) EnemyArt(node.enemy, art, animate = false) else PixelSprite(room, art)
+                }
             }
         }
     }
@@ -269,8 +274,11 @@ fun MapOverlay(
             if (node == null) {
                 Text(tr("Tap a node to see what is there."), fontSize = 13.sp, color = Palette.parchment)
             } else {
-                val (title, detail) = describe(node, game)
-                Text(title, fontWeight = FontWeight.Black, color = colorOf(node.kind))
+                val lit = Fog.visible(game, node)
+                val (title, detail) =
+                    if (lit) describe(node, game)
+                    else tr("In the dark") to tr("Too far to see. Get closer, or find a Lantern.")
+                Text(title, fontWeight = FontWeight.Black, color = if (lit) colorOf(node.kind) else Palette.parchment)
                 Text(detail, fontSize = 12.sp, lineHeight = 15.sp, color = Palette.parchment, textAlign = TextAlign.Center)
             }
         }

@@ -130,7 +130,8 @@ fun play(seed: Long, run: Run): Run {
                 run.note(s.rewards.map(::name), i)
                 Action.PickReward(i)
             }
-            Phase.SHOP -> s.shop.indexOfFirst { it != null && GameEngine.price(s, it) <= s.gold }
+            // The bot reads the whole map, so it never pays to light it.
+            Phase.SHOP -> s.shop.indexOfFirst { it != null && it !in RelicConfig.mapRelics && GameEngine.price(s, it) <= s.gold }
                 .let { if (it >= 0) Action.BuyRelic(it) else Action.LeaveShop }
             Phase.EVENT -> if (s.eventResult != null) Action.LeaveEvent else {
                 val open = (0..2).filter { GameEngine.canChoose(s, it) }

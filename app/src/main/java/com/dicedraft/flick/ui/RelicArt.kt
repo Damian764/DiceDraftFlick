@@ -54,6 +54,8 @@ private val ICONS: Map<RelicId, String> = mapOf(
     RelicId.SOUL_ANVIL to "............ .....o...... ...o.....o.. ............ .ssssssssss. ..sssssssss. ....ssss.... ....ssss.... ...ssssss... ..kkkkkkkk.. ............ ............",
     RelicId.SECOND_NATURE to "............ ...gggggg... ..g......g.. .g....w...g. .g...www..g. .....wwww... ....w.w..... .g....w...g. .g........g. ..g......g.. ...gggggg... ............",
     RelicId.FULL_HOUSE to ".....rr..... ....rrrr.... ...rrrrrr... ..rrrrrrrr.. .rrrrrrrrrr. ..wwwwwwww.. ..wyywwyyw.. ..wyywwyyw.. ..wwwwwwww.. ..wwwnnwww.. ..wwwnnwww.. ............",
+    RelicId.LANTERN to "....kkkk.... ...k....k... ...kkkkkk... ..kkkkkkkk.. ..kyyyyyyk.. ..kyyooyyk.. ..kyorroyk.. ..kyorroyk.. ..kyyooyyk.. ..kkkkkkkk.. ...kkkkkk... ............",
+    RelicId.TREASURE_MAP to "............ .nnnnnnnnnn. .nwwwwwwwwn. .nwnwwwwwwn. .nwwnwwwrwr. .nwwwnwwwrwn .nwwwwnwrwrn .nwggwwnwwwn .nggggwwwwwn .nwwwwwwwwn. .nnnnnnnnnn. ............",
     RelicId.MISER to "..........w. .........ws. ........ws.. .......ws... ......ws.... ..y..ws..... ...yws...... ....yy...... ...n.y...... ..n......... .yy......... ............",
 )
 

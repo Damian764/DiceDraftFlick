@@ -12,6 +12,9 @@ import com.dicedraft.flick.model.Tier
 import com.dicedraft.flick.model.Work
 
 object Rules {
+    /** Floors of the map visible above the hero. */
+    const val MAP_SIGHT = 2
+
     const val PLAYER_HP = 35
     const val HEAL_BETWEEN_FIGHTS = 6
     /** Share of missing HP restored on entering a new zone. */
@@ -155,6 +158,11 @@ object RelicConfig {
     val price: Map<Tier, Int> = mapOf(Tier.COMMON to 35, Tier.RARE to 55, Tier.EPIC to 85)
     /** How often each tier is offered. */
     val weight: Map<Tier, Int> = mapOf(Tier.COMMON to 60, Tier.RARE to 30, Tier.EPIC to 10)
+    /**
+     * Relics that only light up the map. They do nothing in a fight, so they are never a fight
+     * reward; each shop sells one on an extra shelf.
+     */
+    val mapRelics: Set<RelicId> = setOf(RelicId.LANTERN, RelicId.TREASURE_MAP)
 
     private fun common(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.COMMON, value, up, text)
     private fun rare(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.RARE, value, up, text)
@@ -193,6 +201,11 @@ object RelicConfig {
         RelicId.SECOND_NATURE to common("Second Nature", 2, 3) { tr("A flipped die gets +%s.", it) },
         RelicId.FULL_HOUSE to rare("Full House", 14, 24) { tr("Two combos in one turn deal %s damage.", it) },
         RelicId.MISER to rare("Miser's Edge", 5, 9) { tr("Attack +1 per 25 gold held, up to +%s.", it) },
+        RelicId.LANTERN to common("Lantern", 2, 4) { tr("The map shows %s more floors.", it) },
+        RelicId.TREASURE_MAP to common("Treasure Map", 0, 1) {
+            if (it > 0) tr("Shops, loot, forges and campfires always show on the map.")
+            else tr("Shops and loot always show on the map.")
+        },
     )
 }
 

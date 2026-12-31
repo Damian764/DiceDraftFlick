@@ -5,6 +5,20 @@ import com.dicedraft.flick.config.Rules
 /** Every line of the game in Polish, keyed by the English. Change the wording here. */
 internal object Polish {
     val text: Map<String, String> = mapOf(
+        "Lantern" to
+            "Latarnia",
+        "The map shows %s more floors." to
+            "Mapa pokazuje o %s piętra więcej.",
+        "Treasure Map" to
+            "Mapa Skarbów",
+        "Shops and loot always show on the map." to
+            "Sklepy i łupy zawsze widać na mapie.",
+        "Shops, loot, forges and campfires always show on the map." to
+            "Sklepy, łupy, kuźnie i ogniska zawsze widać na mapie.",
+        "In the dark" to
+            "W ciemności",
+        "Too far to see. Get closer, or find a Lantern." to
+            "Za daleko, by coś dojrzeć. Podejdź bliżej albo znajdź Latarnię.",
         "LOOP %s" to
             "PĘTLA %s",
         "THE LOOP" to

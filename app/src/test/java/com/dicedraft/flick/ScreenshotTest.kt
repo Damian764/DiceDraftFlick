@@ -386,6 +386,22 @@ class ScreenshotTest {
         compose.onNodeWithText("Język").assertExists()
     }
 
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun lanternMap() = capture(
+        "66-map-lantern",
+        drafting().copy(phase = Phase.PATH, relics = setOf(RelicId.LANTERN, RelicId.TREASURE_MAP)),
+    ) { compose.onNodeWithContentDescription("map 7 0").performClick() }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishDarkRoom() = polishCapture("67-pl-map-dark-small", drafting().copy(phase = Phase.PATH)) {
+        compose.onNodeWithContentDescription("map 6 0").performClick()
+    }
+
+    @Test fun newRelics() = capture(
+        "68-new-relics",
+        drafting().copy(phase = Phase.SHOP, gold = 90, shop = listOf(RelicId.LANTERN, RelicId.TREASURE_MAP, RelicId.MOMENTUM, null, null, RelicId.LANTERN)),
+    )
+
     @Test fun start() = capture("1-start", drafting())
 
     @Test fun selected() = capture("6-selected", drafting()) {

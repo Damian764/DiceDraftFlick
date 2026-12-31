@@ -9,9 +9,9 @@ and only Knucklebones remembers. Each release below can be played on its own.
 - [x] Each zone's map has its own floor
 
 ## 0.19 - Fog of war
-- [ ] See the next two floors and the boss; further rooms are shadows
-- [ ] Lantern relics that reveal more floors
-- [ ] Balance check with the simulator
+- [x] See the next two floors and the boss; further rooms are shadows
+- [x] A Lantern relic that reveals more floors, and a Treasure Map that marks shops and loot
+- [x] Balance check with the simulator
 
 ## 0.20 - The camp
 - [ ] A one-screen camp between runs; tap a character to use their service

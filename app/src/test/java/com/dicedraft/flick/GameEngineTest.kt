@@ -5,6 +5,7 @@ import com.dicedraft.flick.config.EventId
 import com.dicedraft.flick.config.ZoneConfig
 import com.dicedraft.flick.engine.Daily
 import com.dicedraft.flick.engine.Score
+import com.dicedraft.flick.config.RelicConfig
 import com.dicedraft.flick.config.Rules
 import com.dicedraft.flick.engine.Combat
 import com.dicedraft.flick.engine.GameEngine
@@ -19,6 +20,7 @@ import com.dicedraft.flick.engine.Tracker
 import com.dicedraft.flick.engine.SaveCodec
 import com.dicedraft.flick.engine.Seeds
 import com.dicedraft.flick.engine.Faces
+import com.dicedraft.flick.engine.Fog
 import com.dicedraft.flick.engine.Banter
 import com.dicedraft.flick.model.*
 import org.junit.Assert.*
@@ -310,7 +312,8 @@ class GameEngineTest {
     @Test fun aBoughtShopSlotStaysEmpty() {
         val open = shop(1000)
         assertEquals(Phase.SHOP, open.phase)
-        assertEquals(Rules.SHOP_SLOTS, open.shop.filterNotNull().distinct().size)
+        assertEquals(Rules.SHOP_SLOTS + 1, open.shop.filterNotNull().distinct().size)
+        assertTrue(open.shop.last() in RelicConfig.mapRelics)
         val relic = open.shop[2]!!
         var s = GameEngine.reduce(open, Action.BuyRelic(2)).state
         assertTrue(relic in s.relics)
@@ -318,7 +321,7 @@ class GameEngineTest {
         assertNull(s.shop[2])
         repeat(3) { s = GameEngine.reduce(s, Action.RerollShop).state }
         assertNull(s.shop[2])
-        assertEquals(4, s.shop.filterNotNull().size)
+        assertEquals(5, s.shop.filterNotNull().size)
         assertFalse(relic in s.shop)
         assertEquals(Phase.PATH, GameEngine.reduce(s, Action.LeaveShop).state.phase)
     }
@@ -767,5 +770,26 @@ class GameEngineTest {
         val run = RunRecord(0, "A", HeroId.KNIGHT, 0, RunOutcome.DIED, 9, EnemyId.THORNBACK, emptySet())
         val said = Banter.greeting(Progress(history = listOf(run)), GameEngine.newRun("x"))
         assertTrue("Golem" in said)
+    }
+
+    @Test fun theMapIsLitTwoFloorsAheadAndTheBossAlwaysShows() {
+        val s = GameEngine.newRun(7)
+        val map = MapGen.map(s.seed, s.zone)
+        fun rows(state: GameState) = map.flatten().filter { Fog.visible(state, it) }.map { it.row }.toSet()
+        assertEquals(setOf(0, 1, 2, map.lastIndex), rows(s))
+        assertEquals((0..4).toSet() + map.lastIndex, rows(s.copy(relics = setOf(RelicId.LANTERN))))
+        assertEquals(
+            (0..6).toSet() + map.lastIndex,
+            rows(s.copy(relics = setOf(RelicId.LANTERN), upgradedRelics = setOf(RelicId.LANTERN))),
+        )
+        assertEquals((0..5).toSet() + map.lastIndex, rows(s.copy(row = 3)))
+    }
+
+    @Test fun theTreasureMapMarksShopsThroughTheDark() {
+        val s = GameEngine.newRun(7).copy(relics = setOf(RelicId.TREASURE_MAP))
+        val far = MapGen.map(s.seed, s.zone).flatten().filter { it.row > 2 && it.kind != NodeKind.BOSS }
+        far.forEach {
+            assertEquals(it.kind == NodeKind.SHOP || it.kind == NodeKind.TREASURE, Fog.visible(s, it))
+        }
     }
 }
