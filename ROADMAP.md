@@ -24,8 +24,8 @@ and only Knucklebones remembers. Each release below can be played on its own.
 | Knight | Stone, Heavy |
 | Rogue | Swingy, Gale |
 | Berserker | Vampire, Ember |
-- [ ] A second set for each hero, unlocked in the camp
-- [ ] Balance check with the simulator
+- [x] A second set for each hero, unlocked in the camp
+- [x] Balance check with the simulator
 
 ## Maybe later
 - A camp you walk around (needs movement controls and much more art)

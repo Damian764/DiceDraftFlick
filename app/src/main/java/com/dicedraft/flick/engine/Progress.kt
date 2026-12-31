@@ -66,6 +66,8 @@ data class Progress(
     /** Who has been brought to the camp, what was bought there, and the Echoes left to spend. */
     val rescued: Set<Npc> = emptySet(),
     val bought: Set<CampItem> = emptySet(),
+    /** Heroes set to start with their second dice. */
+    val secondSets: Set<HeroId> = emptySet(),
     val echoes: Int = 0,
 ) {
     val totalKills: Int get() = kills.values.sum()
@@ -209,7 +211,7 @@ object ProgressCodec {
             put("fast", settings.fast); put("music", settings.music); put("chatter", settings.chatter)
             put("language", settings.language)
             put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll); put("tutorialSeen", tutorialSeen); put("storySeen", storySeen); put("echoes", echoes)
-            put("rescued", rescued.joinToString(",")); put("bought", bought.joinToString(","))
+            put("rescued", rescued.joinToString(",")); put("bought", bought.joinToString(",")); put("secondSets", secondSets.joinToString(","))
         }
         return StringWriter().also { p.store(it, null) }.toString()
     }
@@ -247,6 +249,7 @@ object ProgressCodec {
             storySeen = bool("storySeen", false), echoes = int("echoes"),
             rescued = list("rescued").mapNotNull { named<Npc>(it) }.toSet(),
             bought = list("bought").mapNotNull { named<CampItem>(it) }.toSet(),
+            secondSets = list("secondSets").mapNotNull { named<HeroId>(it) }.toSet(),
             settings = Settings(
                 sound = bool("sound", defaults.sound), haptics = bool("haptics", defaults.haptics),
                 shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast), music = bool("music", defaults.music),

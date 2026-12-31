@@ -15,7 +15,7 @@ object Rules {
     /** Floors of the map visible above the hero. */
     const val MAP_SIGHT = 2
 
-    const val PLAYER_HP = 35
+    const val PLAYER_HP = 33
     const val HEAL_BETWEEN_FIGHTS = 6
     /** Share of missing HP restored on entering a new zone. */
     const val ZONE_HEAL_PERCENT = 60
@@ -228,18 +228,26 @@ data class HeroDef(
     val ragePerHp: Int = 0,
     /** Counter damage on a successful dodge. */
     val dodgeDamage: Int = 0,
+    /** The two special dice a run starts with, and the second pair the camp sells. */
+    val dice: List<DieType>,
+    val secondDice: List<DieType>,
 )
 
 object HeroConfig {
     val all: Map<HeroId, HeroDef> = mapOf(
-        HeroId.KNIGHT to HeroDef("Knight", "Balanced. No weakness.", hp = 35),
+        HeroId.KNIGHT to HeroDef(
+            "Knight", "Balanced. No weakness.", hp = 33,
+            dice = listOf(DieType.STONE, DieType.HEAVY), secondDice = listOf(DieType.PRISM, DieType.SPARK),
+        ),
         HeroId.ROGUE to HeroDef(
             "Rogue", "+2 Flips, +25% dodge, dodges strike back. One Guard slot.",
-            hp = 42, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
+            hp = 38, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
+            dice = listOf(DieType.SWINGY, DieType.GALE), secondDice = listOf(DieType.PRISM, DieType.GILDED),
         ),
         HeroId.BERSERKER to HeroDef(
             "Berserker", "Attack grows as HP drops. One Evade slot.",
-            hp = 44, evadeSlots = 1, ragePerHp = 4,
+            hp = 37, evadeSlots = 1, ragePerHp = 4,
+            dice = listOf(DieType.VAMPIRE, DieType.EMBER), secondDice = listOf(DieType.HEAVY, DieType.FROST),
         ),
     )
 }

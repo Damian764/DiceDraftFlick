@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.Camp
 import com.dicedraft.flick.engine.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -181,6 +182,11 @@ fun SeedPanel(game: GameState, progress: Progress, confirm: Boolean, onNewRun: (
         }
         val picked = HeroConfig.all.getValue(hero)
         Text(tr("%s HP. %s", picked.hp, tr(picked.description)), fontSize = 12.sp, color = Palette.parchment)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val own = if (Camp.usesSecond(progress, hero)) picked.secondDice else picked.dice
+            own.forEach { DieFace(Die(0, it, 6), 28.dp) }
+            Text(tr("Starts with %s and %s.", tr(own[0].name), tr(own[1].name)), fontSize = 12.sp, color = Palette.parchment)
+        }
         Unlock.entries.filter { it.hero != null && !progress.isOpen(it) }.forEach {
             Text(
                 "${tr(HeroConfig.all.getValue(it.hero!!).title)}: ${tr(it.requirement)}",

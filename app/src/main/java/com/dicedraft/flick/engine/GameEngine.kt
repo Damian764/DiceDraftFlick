@@ -15,10 +15,12 @@ object GameEngine {
 
     fun newRun(
         seed: String, hero: HeroId = HeroId.KNIGHT, level: Int = 0, lockedRelics: Set<RelicId> = emptySet(),
-        daily: String = "", lockedDice: Set<DieType> = emptySet(),
+        daily: String = "", lockedDice: Set<DieType> = emptySet(), secondDice: Boolean = false,
     ): GameState {
-        val hp = HeroConfig.all.getValue(hero).hp - if (level >= 6) Rules.LEVEL_HP_LOSS else 0
-        val dice = List(Rules.STARTING_DICE) { Die(it, DieType.STANDARD) }
+        val def = HeroConfig.all.getValue(hero)
+        val hp = def.hp - if (level >= 6) Rules.LEVEL_HP_LOSS else 0
+        val own = if (secondDice) def.secondDice else def.dice
+        val dice = List(Rules.STARTING_DICE) { Die(it, own.getOrElse(it) { DieType.STANDARD }) }
         val placeholder = EnemyState(EnemyId.GOBLIN, "", 1, 1, 0, Intent("", 0))
         val blank = GameState(
             rngState = 0, seed = seed, phase = Phase.TELEGRAPH, fightIndex = 0, turn = 1, gold = 0,

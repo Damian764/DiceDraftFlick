@@ -47,6 +47,16 @@ internal object Polish {
             "KUP · %s",
         "OWNED" to
             "MASZ",
+        "USE" to
+            "UŻYJ",
+        "IN USE" to
+            "W UŻYCIU",
+        "%s: second dice" to
+            "%s: drugi zestaw",
+        "Start with %s and %s instead of %s and %s." to
+            "Start z kośćmi %s i %s zamiast %s i %s.",
+        "Starts with %s and %s." to
+            "Zaczyna z kośćmi %s i %s.",
         "%s is waiting at your camp." to
             "%s czeka w twoim obozie.",
         "+%s Echoes for the camp." to

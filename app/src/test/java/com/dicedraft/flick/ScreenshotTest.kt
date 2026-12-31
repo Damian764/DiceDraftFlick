@@ -426,6 +426,16 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun polishCamp() = menu("71-pl-camp-small", campers("pl")) { tap("OBÓZ") }
 
+    @Test fun campSecondDice() = menu(
+        "74-camp-second-dice", campers().copy(bought = setOf(CampItem.HEART_DIE, CampItem.KNIGHT_SET), secondSets = setOf(HeroId.KNIGHT)),
+    ) {
+        tap("CAMP")
+        compose.onNodeWithContentDescription("camp collector").performClick()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h1100dp-xhdpi")
+    fun newRunDice() = menu("75-pl-new-run-dice", sample().copy(settings = Settings(language = "pl"))) { tap("NOWA WYPRAWA") }
+
     @Test fun newDice() = capture(
         "72-new-dice",
         drafting().let { s -> s.copy(dice = s.dice.mapIndexed { i, d -> if (i < 2) d.copy(type = listOf(DieType.BLADE, DieType.HEART)[i]) else d }) },

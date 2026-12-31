@@ -1,5 +1,6 @@
 package com.dicedraft.flick
 
+import com.dicedraft.flick.config.HeroConfig
 import com.dicedraft.flick.config.EventConfig
 import com.dicedraft.flick.config.EventId
 import com.dicedraft.flick.config.ZoneConfig
@@ -819,5 +820,29 @@ class GameEngineTest {
         assertTrue(CampItem.entries.mapNotNull { it.relic }.all { it in fresh.lockedRelics })
         val s = GameEngine.newRun("7", lockedDice = fresh.lockedDice)
         assertEquals(setOf(DieType.BLADE, DieType.HEART), SaveCodec.decode(SaveCodec.encode(s))!!.lockedDice)
+    }
+
+    @Test fun everyHeroStartsWithTheirOwnDice() {
+        for (hero in HeroId.entries) {
+            val def = HeroConfig.all.getValue(hero)
+            val first = GameEngine.newRun("DICE", hero).dice.map { it.type }
+            assertEquals(def.dice + List(2) { DieType.STANDARD }, first)
+            val second = GameEngine.newRun("DICE", hero, secondDice = true).dice.map { it.type }
+            assertEquals(def.secondDice + List(2) { DieType.STANDARD }, second)
+        }
+    }
+
+    @Test fun aSecondSetIsBoughtThenSwappedFreely() {
+        val rich = Progress(echoes = 40, rescued = setOf(Npc.COLLECTOR))
+        assertFalse(Camp.usesSecond(rich, HeroId.ROGUE))
+        val bought = Camp.buy(rich, CampItem.ROGUE_SET)
+        assertEquals(10, bought.echoes)
+        assertTrue(Camp.usesSecond(bought, HeroId.ROGUE))
+        assertFalse(Camp.usesSecond(bought, HeroId.KNIGHT))
+        val back = Camp.swap(bought, CampItem.ROGUE_SET)
+        assertFalse(Camp.usesSecond(back, HeroId.ROGUE))
+        assertEquals(10, back.echoes)
+        assertEquals(bought, ProgressCodec.decode(ProgressCodec.encode(bought)))
+        assertEquals(rich, Camp.swap(rich, CampItem.ROGUE_SET))
     }
 }

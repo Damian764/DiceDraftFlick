@@ -11,13 +11,16 @@ enum class Npc(val event: EventId, val title: String, val line: String) {
 }
 
 /** What the camp sells. Buying one puts it into every later run. */
-enum class CampItem(val npc: Npc, val price: Int, val relic: RelicId? = null, val die: DieType? = null) {
+enum class CampItem(val npc: Npc, val price: Int, val relic: RelicId? = null, val die: DieType? = null, val set: HeroId? = null) {
     TEMPERED_STEEL(Npc.SMITH, 20, relic = RelicId.TEMPERED_STEEL),
     ANVIL_WARD(Npc.SMITH, 15, relic = RelicId.ANVIL_WARD),
     LUCKY_COIN(Npc.GAMBLER, 15, relic = RelicId.LUCKY_COIN),
     RABBIT_FOOT(Npc.GAMBLER, 20, relic = RelicId.RABBIT_FOOT),
     BLADE_DIE(Npc.COLLECTOR, 25, die = DieType.BLADE),
     HEART_DIE(Npc.COLLECTOR, 25, die = DieType.HEART),
+    KNIGHT_SET(Npc.COLLECTOR, 30, set = HeroId.KNIGHT),
+    ROGUE_SET(Npc.COLLECTOR, 30, set = HeroId.ROGUE),
+    BERSERKER_SET(Npc.COLLECTOR, 30, set = HeroId.BERSERKER),
 }
 
 object Camp {
@@ -42,7 +45,22 @@ object Camp {
     fun canBuy(progress: Progress, item: CampItem) =
         isRescued(progress, item.npc) && !owns(progress, item) && progress.echoes >= item.price
 
+    fun usesSecond(progress: Progress, hero: HeroId) =
+        hero in progress.secondSets && CampItem.entries.any { it.set == hero && owns(progress, it) }
+
+    /** Swaps a hero between their two starting sets, once the second is owned. */
+    fun swap(progress: Progress, item: CampItem): Progress {
+        val hero = item.set ?: return progress
+        if (!owns(progress, item)) return progress
+        return progress.copy(
+            secondSets = if (hero in progress.secondSets) progress.secondSets - hero else progress.secondSets + hero,
+        )
+    }
+
     fun buy(progress: Progress, item: CampItem): Progress =
-        if (canBuy(progress, item)) progress.copy(bought = progress.bought + item, echoes = progress.echoes - item.price)
+        if (canBuy(progress, item)) progress.copy(
+            bought = progress.bought + item, echoes = progress.echoes - item.price,
+            secondSets = item.set?.let { progress.secondSets + it } ?: progress.secondSets,
+        )
         else progress
 }

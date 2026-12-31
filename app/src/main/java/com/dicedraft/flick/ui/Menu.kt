@@ -96,7 +96,7 @@ fun App(viewModel: GameViewModel, audio: Audio? = null) {
             }
             Screen.CODEX -> CodexPage(ui.progress, menu)
             Screen.UNLOCKS -> Page(tr("UNLOCKS"), menu) { Unlocks(ui.progress) }
-            Screen.CAMP -> Page(tr("CAMP"), menu) { CampContent(ui.progress, viewModel::buyCamp) }
+            Screen.CAMP -> Page(tr("CAMP"), menu) { CampContent(ui.progress, viewModel::buyCamp, viewModel::swapDice) }
             Screen.HISTORY -> Page(tr("RUN HISTORY"), menu) { History(ui, viewModel::newRun) }
             Screen.SETTINGS -> Page(tr("SETTINGS"), menu) {
                 SettingsList(ui.progress.settings, viewModel::changeSettings, viewModel::resetProgress)

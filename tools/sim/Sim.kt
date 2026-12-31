@@ -114,7 +114,7 @@ private fun Run.note(options: List<String>, choice: Int) {
 }
 
 fun play(seed: Long, run: Run): Run {
-    var s = GameEngine.newRun(seed.toString(), run.hero, run.level)
+    var s = GameEngine.newRun(seed.toString(), run.hero, run.level, secondDice = System.getenv("SECOND") != null)
     run.start?.let { s = s.copy(relics = s.relics + it) }
     val pick = Rng(seed * 31 + 7)
     var guard = 0

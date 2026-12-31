@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 87 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 89 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -136,6 +136,18 @@ Each sells new items for Echoes, earned per run: 1 per fight won, 5 per zone, 10
 | Collector | Blade die, Heart die | 25, 25 |
 
 Bought items join the pool for later runs. The daily run has everything, so it is equal for all.
+
+## Starting dice (0.21)
+A run starts with two special dice and two plain ones. The Dice Collector sells each hero a
+second pair for 30 Echoes; swap between them at the camp. The daily run uses the first pair.
+
+| Hero | First | Second | HP |
+|---|---|---|---|
+| Knight | Stone, Heavy | Prism, Spark | 33 |
+| Rogue | Swingy, Gale | Prism, Gilded | 38 |
+| Berserker | Vampire, Ember | Heavy, Frost | 37 |
+
+Hero HP went down from 35, 42 and 44 to make up for the stronger dice.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

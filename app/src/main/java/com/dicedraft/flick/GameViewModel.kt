@@ -117,6 +117,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun leaveAnvil() = apply(Action.LeaveAnvil)
     fun keepGoing() = apply(Action.KeepGoing)
     fun buyCamp(item: CampItem) = keep(Camp.buy(_ui.value.progress, item))
+    fun swapDice(item: CampItem) = keep(Camp.swap(_ui.value.progress, item))
     fun closeStory() = keep(_ui.value.progress.copy(storySeen = true))
     fun throwBone() = apply(Action.ThrowBone)
 
@@ -139,14 +140,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         drive()
     }
 
-    private fun freshRun(typed: String, hero: HeroId, level: Int, progress: Progress): GameState =
-        GameEngine.newRun(
+    private fun freshRun(typed: String, hero: HeroId, level: Int, progress: Progress): GameState {
+        val playing = hero.takeIf { progress.isOpen(it) } ?: HeroId.KNIGHT
+        return GameEngine.newRun(
             Seeds.clean(typed).ifEmpty { seed() },
-            hero.takeIf { progress.isOpen(it) } ?: HeroId.KNIGHT,
+            playing,
             level.coerceIn(0, progress.maxLevel),
             progress.lockedRelics,
             lockedDice = progress.lockedDice,
+            secondDice = Camp.usesSecond(progress, playing),
         )
+    }
 
     private fun keep(progress: Progress) {
         val old = _ui.value.progress
