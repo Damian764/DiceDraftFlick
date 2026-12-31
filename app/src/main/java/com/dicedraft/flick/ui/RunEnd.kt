@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.Camp
 import com.dicedraft.flick.engine.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -77,6 +78,10 @@ fun RunEndScreen(
                 if (game.victory) tr("You got out. By morning you are at the bottom again: loop %s.", progress.runs + 1)
                 else tr("Time turns back. Loop %s begins.", progress.runs + 1),
                 fontSize = 13.sp, color = Palette.shield, textAlign = TextAlign.Center,
+            )
+            Text(
+                tr("+%s Echoes for the camp.", Camp.echoes(game)),
+                fontSize = 13.sp, fontWeight = FontWeight.Black, color = Palette.shield,
             )
             if (!game.victory && game.enemy.hp > 0 && game.enemy.hp * 4 <= game.enemy.maxHp) {
                 Text(tr("It had only %s HP left!", game.enemy.hp), style = loud(18, Palette.gold))

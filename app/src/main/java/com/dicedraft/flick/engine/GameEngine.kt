@@ -15,14 +15,14 @@ object GameEngine {
 
     fun newRun(
         seed: String, hero: HeroId = HeroId.KNIGHT, level: Int = 0, lockedRelics: Set<RelicId> = emptySet(),
-        daily: String = "",
+        daily: String = "", lockedDice: Set<DieType> = emptySet(),
     ): GameState {
         val hp = HeroConfig.all.getValue(hero).hp - if (level >= 6) Rules.LEVEL_HP_LOSS else 0
         val dice = List(Rules.STARTING_DICE) { Die(it, DieType.STANDARD) }
         val placeholder = EnemyState(EnemyId.GOBLIN, "", 1, 1, 0, Intent("", 0))
         val blank = GameState(
             rngState = 0, seed = seed, phase = Phase.TELEGRAPH, fightIndex = 0, turn = 1, gold = 0,
-            playerHp = hp, playerMaxHp = hp, hero = hero, level = level, lockedRelics = lockedRelics, daily = daily, playerShield = 0,
+            playerHp = hp, playerMaxHp = hp, hero = hero, level = level, lockedRelics = lockedRelics, lockedDice = lockedDice, daily = daily, playerShield = 0,
             charge = 0, heavyStrikeReady = false, enemyStunned = false, enemy = placeholder,
             dice = dice, relics = emptySet(), turnRerolls = 0, combatRerolls = 0, lockedSlot = null,
         )
@@ -166,7 +166,8 @@ object GameEngine {
     }
 
     /** HP a bite would cost right now. */
-    fun bite(state: GameState): Int = state.hunger * Rules.BITE_PER_SKULL
+    fun bite(state: GameState): Int =
+        maxOf(1, state.hunger * Rules.BITE_PER_SKULL * (100 - Combat.relic(state, RelicId.RABBIT_FOOT)) / 100)
 
     /** A bite can never kill, so a throw needs the blood to pay for it. */
     fun canThrow(state: GameState): Boolean = state.phase == Phase.DRAFTING && !state.bitten &&
@@ -350,7 +351,7 @@ object GameEngine {
     /** One new die, one relic, one improvement and one job for the anvil. [rich] fights offer a rare relic. */
     private fun rewards(state: GameState, rng: Rng, rich: Boolean): List<Reward> {
         val dieTypes = if (state.dice.any { it.type == DieType.STANDARD }) {
-            rng.shuffled(DieType.entries - DieType.STANDARD - DieType.BONE)
+            rng.shuffled(specialDice(state))
         } else {
             emptyList()
         }
@@ -367,6 +368,9 @@ object GameEngine {
             relics.map { Reward.NewRelic(it) }
         return (picks + rng.shuffled(extras)).take(3) + Reward.Anvil(rng.pick(Work.entries))
     }
+
+    private fun specialDice(state: GameState): List<DieType> =
+        DieType.entries - DieType.STANDARD - DieType.BONE - state.lockedDice
 
     private fun upgrade(die: Die) = Reward.UpgradeDie(die.id, die.type)
     private fun upgradeableDice(state: GameState) = state.dice.filter { !it.upgraded }
@@ -537,7 +541,7 @@ object GameEngine {
             gains += tr("%s upgraded", tr(RelicConfig.all.getValue(id).title))
         }
         if (e.newDie) {
-            val type = rng.pick(DieType.entries - DieType.STANDARD - DieType.BONE)
+            val type = rng.pick(specialDice(next))
             next = apply(next, Reward.NewDie(type))
             gains += tr("%s die", tr(type.name).lowercase())
         }

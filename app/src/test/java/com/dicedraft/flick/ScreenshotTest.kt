@@ -1,5 +1,7 @@
 package com.dicedraft.flick
 
+import com.dicedraft.flick.engine.Npc
+import com.dicedraft.flick.engine.CampItem
 import com.dicedraft.flick.engine.Settings
 import com.dicedraft.flick.engine.Lang
 import android.app.Application
@@ -400,6 +402,27 @@ class ScreenshotTest {
     @Test fun newRelics() = capture(
         "68-new-relics",
         drafting().copy(phase = Phase.SHOP, gold = 90, shop = listOf(RelicId.LANTERN, RelicId.TREASURE_MAP, RelicId.MOMENTUM, null, null, RelicId.LANTERN)),
+    )
+
+    private fun campers(language: String = "en") = sample().copy(
+        echoes = 32, rescued = setOf(Npc.SMITH, Npc.COLLECTOR), bought = setOf(CampItem.ANVIL_WARD),
+        settings = Settings(language = language),
+    )
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun camp() = menu("69-camp-small", campers()) { tap("CAMP") }
+
+    @Test fun campStranger() = menu("70-camp-stranger", campers()) {
+        tap("CAMP")
+        compose.onNodeWithContentDescription("camp gambler").performClick()
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishCamp() = menu("71-pl-camp-small", campers("pl")) { tap("OBÓZ") }
+
+    @Test fun newDice() = capture(
+        "72-new-dice",
+        drafting().let { s -> s.copy(dice = s.dice.mapIndexed { i, d -> if (i < 2) d.copy(type = listOf(DieType.BLADE, DieType.HEART)[i]) else d }) },
     )
 
     @Test fun start() = capture("1-start", drafting())

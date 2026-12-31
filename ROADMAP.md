@@ -14,9 +14,9 @@ and only Knucklebones remembers. Each release below can be played on its own.
 - [x] Balance check with the simulator
 
 ## 0.20 - The camp
-- [ ] A one-screen camp between runs; tap a character to use their service
-- [ ] Rescue the Wandering Smith, the Gambler and the Dice Collector in events
-- [ ] Rescued characters unlock new dice and relics, not raw stat boosts
+- [x] A one-screen camp between runs; tap a character to use their service
+- [x] Rescue the Wandering Smith, the Gambler and the Dice Collector in events
+- [x] Rescued characters unlock new dice and relics, not raw stat boosts
 
 ## 0.21 - Starting dice
 | Hero | First set |

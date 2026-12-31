@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dicedraft.flick.data.SaveRepository
+import com.dicedraft.flick.engine.Camp
+import com.dicedraft.flick.engine.CampItem
 import com.dicedraft.flick.engine.Daily
 import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Progress
@@ -38,7 +40,7 @@ data class UiState(
     val tutorialOver: Boolean = false,
 )
 
-enum class Screen { MENU, GAME, NEW_RUN, CODEX, UNLOCKS, HISTORY, SETTINGS }
+enum class Screen { MENU, GAME, NEW_RUN, CODEX, UNLOCKS, HISTORY, SETTINGS, CAMP }
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = SaveRepository(app)
@@ -114,6 +116,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun strike(dieId: Int, side: Int) = apply(Action.Strike(dieId, side))
     fun leaveAnvil() = apply(Action.LeaveAnvil)
     fun keepGoing() = apply(Action.KeepGoing)
+    fun buyCamp(item: CampItem) = keep(Camp.buy(_ui.value.progress, item))
     fun closeStory() = keep(_ui.value.progress.copy(storySeen = true))
     fun throwBone() = apply(Action.ThrowBone)
 
@@ -142,6 +145,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             hero.takeIf { progress.isOpen(it) } ?: HeroId.KNIGHT,
             level.coerceIn(0, progress.maxLevel),
             progress.lockedRelics,
+            lockedDice = progress.lockedDice,
         )
 
     private fun keep(progress: Progress) {

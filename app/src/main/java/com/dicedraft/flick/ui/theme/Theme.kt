@@ -51,6 +51,8 @@ object Palette {
         DieType.GILDED -> Color(0xFFFFDB3D)
         DieType.PRISM -> Color(0xFFF7A8DC)
         DieType.BONE -> Color(0xFF453856)
+        DieType.BLADE -> Color(0xFFB8CCE8)
+        DieType.HEART -> Color(0xFFFF8FA3)
     }
 }
 

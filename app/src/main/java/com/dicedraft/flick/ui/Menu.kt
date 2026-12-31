@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.Camp
 import com.dicedraft.flick.engine.Lang
 import com.dicedraft.flick.engine.tr
 import androidx.activity.compose.BackHandler
@@ -95,6 +96,7 @@ fun App(viewModel: GameViewModel, audio: Audio? = null) {
             }
             Screen.CODEX -> CodexPage(ui.progress, menu)
             Screen.UNLOCKS -> Page(tr("UNLOCKS"), menu) { Unlocks(ui.progress) }
+            Screen.CAMP -> Page(tr("CAMP"), menu) { CampContent(ui.progress, viewModel::buyCamp) }
             Screen.HISTORY -> Page(tr("RUN HISTORY"), menu) { History(ui, viewModel::newRun) }
             Screen.SETTINGS -> Page(tr("SETTINGS"), menu) {
                 SettingsList(ui.progress.settings, viewModel::changeSettings, viewModel::resetProgress)
@@ -166,10 +168,13 @@ private fun MainMenu(ui: UiState, show: (Screen) -> Unit, daily: (String) -> Uni
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MenuItem(tr("CAMP"), Modifier.weight(1f)) { show(Screen.CAMP) }
                     MenuItem(tr("CODEX"), Modifier.weight(1f)) { show(Screen.CODEX) }
-                    MenuItem(tr("UNLOCKS"), Modifier.weight(1f)) { show(Screen.UNLOCKS) }
                 }
-                if (!newcomer) MenuItem(tr("HOW TO PLAY"), onClick = tutorial)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MenuItem(tr("UNLOCKS"), Modifier.weight(1f)) { show(Screen.UNLOCKS) }
+                    if (!newcomer) MenuItem(tr("HOW TO PLAY"), Modifier.weight(1f), onClick = tutorial)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MenuItem(tr("HISTORY"), Modifier.weight(1f)) { show(Screen.HISTORY) }
                     MenuItem(tr("SETTINGS"), Modifier.weight(1f)) { show(Screen.SETTINGS) }
@@ -281,6 +286,7 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
                     Title(tr("DIE: %s", tr(type.name)), Palette.die(type))
                     Detail(DiceConfig.description(type, false))
                     if (type != DieType.STANDARD) Detail(tr("Upgraded: %s", DiceConfig.description(type, true)))
+                    if (type in progress.lockedDice) Detail(tr("Sold at the camp."))
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DiceConfig.faces.getValue(type).forEachIndexed { i, face -> DieFace(Die(i, type, face), 30.dp) }
                     }
@@ -344,13 +350,18 @@ private fun moveLine(move: Intent): String {
 private fun RelicEntry(id: RelicId, progress: Progress) {
     val relic = RelicConfig.all.getValue(id)
     val locked = Unlock.entries.find { it.relic == id && !progress.isOpen(it) }
+    val atCamp = Camp.locked(progress).any { it.relic == id }
     val found = id in progress.seenRelics
     val tier = relic.tier
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (locked == null && found) RelicIcon(id, 40.dp, Modifier.padding(end = 10.dp))
+            if (locked == null && !atCamp && found) RelicIcon(id, 40.dp, Modifier.padding(end = 10.dp))
             Column {
                 when {
+                    atCamp -> {
+                        Title(tr("LOCKED"), Palette.parchment.copy(alpha = 0.55f))
+                        Detail(tr("Sold at the camp."))
+                    }
                     locked != null -> {
                         Title(tr("LOCKED"), Palette.parchment.copy(alpha = 0.55f))
                         Detail(tr("%s to unlock.", tr(locked.requirement)))

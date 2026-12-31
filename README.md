@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 84 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 87 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -123,6 +123,19 @@ The story, the loop counter and a map drawn as rooms. What comes next is in `ROA
 The map is lit two floors ahead, plus the boss (`engine/Fog.kt`). Two relics light more: the Lantern
 and the Treasure Map. They are never fight rewards; each shop sells one on an extra shelf, so they
 do not dilute combat relics (simulated win rates are unchanged).
+
+## The camp (0.20)
+A one-screen camp, opened from the main menu. Meeting the Wandering Smith, the Gambler or the
+Dice Collector in an event and taking any offer brings them there (walking past does not).
+Each sells new items for Echoes, earned per run: 1 per fight won, 5 per zone, 10 for winning.
+
+| Who | Item | Echoes |
+|---|---|---|
+| Smith | Tempered Steel, Anvil Ward (relics) | 20, 15 |
+| Gambler | Lucky Coin, Rabbit's Foot (relics) | 15, 20 |
+| Collector | Blade die, Heart die | 25, 25 |
+
+Bought items join the pool for later runs. The daily run has everything, so it is equal for all.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.

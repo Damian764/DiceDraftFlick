@@ -13,7 +13,7 @@ enum class SlotType(val title: String, val capacity: Int) {
 
 enum class DieType { STANDARD, HEAVY, SWINGY, FROST, EMBER, VAMPIRE, STONE, GALE, SPARK, GILDED, PRISM,
     /** Thrown by Knucklebones; gone when the turn ends. */
-    BONE,
+    BONE, BLADE, HEART,
 }
 
 enum class Tier { COMMON, RARE, EPIC }
@@ -22,6 +22,7 @@ enum class RelicId { LOADED_EDGE, MOMENTUM, DOUBLE_DOWN, QUICK_HAND, SPIKED_SHIE
     RIPOSTE, EMBERS, TRICKSTER, LEECH, SHIELD_BASH, ACROBAT, CAPACITOR, LUCKY_SIX,
     SNAKE_EYES, VITALITY, GOLD_TOOTH, OPENING_MOVE, BLOOD_PACT, IRON_WILL,
     TWINS, GEMINI, MAKERS_MARK, SOUL_ANVIL, SECOND_NATURE, FULL_HOUSE, MISER, LANTERN, TREASURE_MAP,
+    TEMPERED_STEEL, ANVIL_WARD, LUCKY_COIN, RABBIT_FOOT,
 }
 
 enum class HeroId { KNIGHT, ROGUE, BERSERKER }
@@ -145,6 +146,8 @@ data class GameState(
     val level: Int = 0,
     /** Relics not yet unlocked when the run began. */
     val lockedRelics: Set<RelicId> = emptySet(),
+    /** Special dice this run cannot find, because the camp does not sell them yet. */
+    val lockedDice: Set<DieType> = emptySet(),
     val upgradedRelics: Set<RelicId> = emptySet(),
     /** Relics on sale; a bought slot stays empty for the rest of the visit. */
     val shop: List<RelicId?> = emptyList(),

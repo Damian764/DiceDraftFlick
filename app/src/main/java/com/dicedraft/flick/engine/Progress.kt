@@ -63,6 +63,10 @@ data class Progress(
     val tutorialSeen: Boolean = false,
     /** The opening story has been read. */
     val storySeen: Boolean = false,
+    /** Who has been brought to the camp, what was bought there, and the Echoes left to spend. */
+    val rescued: Set<Npc> = emptySet(),
+    val bought: Set<CampItem> = emptySet(),
+    val echoes: Int = 0,
 ) {
     val totalKills: Int get() = kills.values.sum()
 
@@ -70,7 +74,9 @@ data class Progress(
     fun isOpen(hero: HeroId) = Unlock.entries.filter { it.hero == hero }.all { isOpen(it) }
     val maxLevel: Int get() = if (settings.unlockAll) Rules.MAX_LEVEL else unlockedLevel
     val lockedRelics: Set<RelicId>
-        get() = Unlock.entries.filter { !isOpen(it) }.mapNotNull { it.relic }.toSet()
+        get() = Unlock.entries.filter { !isOpen(it) }.mapNotNull { it.relic }.toSet() +
+            Camp.locked(this).mapNotNull { it.relic }
+    val lockedDice: Set<DieType> get() = Camp.locked(this).mapNotNull { it.die }.toSet()
 }
 
 enum class Unlock(
@@ -110,6 +116,7 @@ object Tracker {
             heavyStrikes = progress.heavyStrikes + steps.count { it.kind == StepKind.HEAVY_STRIKE },
             bestTurn = maxOf(progress.bestTurn, after.bestTurn),
         )
+        Camp.rescue(before, after)?.let { p = p.copy(rescued = p.rescued + it) }
         // Only an end of turn can end a fight or a run.
         if (before.phase != Phase.DRAFTING || after.phase != Phase.RESOLVING) return p
         if (after.enemy.hp <= 0 && after.playerHp > 0) {
@@ -165,6 +172,7 @@ object Tracker {
         val daily = game.daily.isNotEmpty() && (game.daily != p.dailyDate || score > p.dailyScore)
         return p.copy(
             runs = p.runs + 1,
+            echoes = p.echoes + Camp.echoes(game),
             history = (listOf(run) + p.history).take(HISTORY_LIMIT),
             // Walking away from a run sets no record.
             bestScore = if (outcome == RunOutcome.ABANDONED) p.bestScore else maxOf(p.bestScore, score),
@@ -200,7 +208,8 @@ object ProgressCodec {
             put("sound", settings.sound); put("haptics", settings.haptics); put("shake", settings.shake)
             put("fast", settings.fast); put("music", settings.music); put("chatter", settings.chatter)
             put("language", settings.language)
-            put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll); put("tutorialSeen", tutorialSeen); put("storySeen", storySeen)
+            put("bestScore", bestScore); put("bestTurn", bestTurn); put("dailyDate", dailyDate); put("dailyScore", dailyScore); put("unlockAll", settings.unlockAll); put("tutorialSeen", tutorialSeen); put("storySeen", storySeen); put("echoes", echoes)
+            put("rescued", rescued.joinToString(",")); put("bought", bought.joinToString(","))
         }
         return StringWriter().also { p.store(it, null) }.toString()
     }
@@ -235,7 +244,9 @@ object ProgressCodec {
             dailyDate = p.getProperty("dailyDate").orEmpty(), dailyScore = int("dailyScore"),
             bestFight = int("best"), bestZone = int("bestZone"), history = history,
             tutorialSeen = bool("tutorialSeen", false),
-            storySeen = bool("storySeen", false),
+            storySeen = bool("storySeen", false), echoes = int("echoes"),
+            rescued = list("rescued").mapNotNull { named<Npc>(it) }.toSet(),
+            bought = list("bought").mapNotNull { named<CampItem>(it) }.toSet(),
             settings = Settings(
                 sound = bool("sound", defaults.sound), haptics = bool("haptics", defaults.haptics),
                 shake = bool("shake", defaults.shake), fast = bool("fast", defaults.fast), music = bool("music", defaults.music),

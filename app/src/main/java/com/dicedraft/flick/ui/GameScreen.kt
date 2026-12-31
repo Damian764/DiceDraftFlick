@@ -469,6 +469,7 @@ fun GameScreen(viewModel: GameViewModel) {
             )
             Phase.EVENT -> EventOverlay(
                 game,
+                rescued = ui.progress.rescued,
                 onChoose = { audio?.play(Sfx.STUN); viewModel.chooseEvent(it) },
                 onLeave = { audio?.play(Sfx.CLICK); viewModel.leaveEvent() },
             )

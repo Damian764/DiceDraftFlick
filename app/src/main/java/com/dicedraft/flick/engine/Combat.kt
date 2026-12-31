@@ -76,7 +76,8 @@ object Combat {
             } else 0
             val bounced = slot == SlotType.ATTACK &&
                 state.enemy.id == EnemyId.GARGOYLE && d.value < Rules.STONE_SKIN_MIN
-            return if (bounced) 0 else (d.value + mark) * times + metal
+            val steel = if (slot == SlotType.ATTACK && d.upgraded) relic(state, RelicId.TEMPERED_STEEL) else 0
+            return if (bounced) 0 else (d.value + mark) * times + metal + steel
         }
         val combo = combo(state, slot)
         var total = dice.sumOf(::power)
@@ -84,6 +85,7 @@ object Combat {
             total += relic(state, RelicId.DOUBLE_DOWN)
         }
         if (slot == SlotType.ATTACK && dice.isNotEmpty()) total += attackBonus(state)
+        if (slot == SlotType.ATTACK) total += effect(dice, DieType.BLADE)
         if (slot == SlotType.CHARGE) total += effect(dice, DieType.SPARK)
         if (slot == SlotType.GUARD) total += effect(dice, DieType.STONE)
         return total + when {
@@ -258,10 +260,17 @@ object Combat {
             null -> Unit
         }
 
+        heal(effect(state.diceIn(SlotType.GUARD), DieType.HEART))
         val placed = state.dice.filter { it.slot != null }
+        val anvilShield = placed.count { it.stamp != null } * relic(state, RelicId.ANVIL_WARD)
+        if (anvilShield > 0) {
+            shield += anvilShield
+            step(StepKind.GUARD, tr("+%s SHIELD", anvilShield), onEnemy = false)
+        }
         zap(placed.count { it.face == 1 } * relic(state, RelicId.SNAKE_EYES), tr("SNAKE EYES"))
         val lucky = placed.count { it.value >= 6 } * relic(state, RelicId.LUCKY_SIX)
-        val earned = effect(placed, DieType.GILDED)
+        val earned = effect(placed, DieType.GILDED) +
+            placed.count { it.type == DieType.BONE } * relic(state, RelicId.LUCKY_COIN)
         if (earned > 0) {
             gold += earned
             step(StepKind.HEAL, tr("+%s GOLD", earned), onEnemy = false)

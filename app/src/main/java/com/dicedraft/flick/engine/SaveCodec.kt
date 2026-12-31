@@ -30,7 +30,7 @@ object SaveCodec {
         put("turns", s.turnsPlayed); put("daily", s.daily); put("event", s.event); put("eventResult", s.eventResult)
         put("anvil", s.anvil); put("anvilFrom", s.anvilFrom); put("endless", s.endless)
         put("hunger", s.hunger); put("bitten", s.bitten); put("throws", s.throws); put("bites", s.bites)
-        put("upgradedRelics", s.upgradedRelics.joinToString(",")); put("shopRerolls", s.shopRerolls)
+        put("upgradedRelics", s.upgradedRelics.joinToString(",")); put("shopRerolls", s.shopRerolls); put("lockedDice", s.lockedDice.joinToString(","))
         put("shop", s.shop.joinToString(",") { it?.name ?: "-" }); put("hero", s.hero); put("level", s.level); put("burn", s.enemy.burn); put("seed", s.seed); put("row", s.row); put("col", s.col)
         put("dice", s.dice.joinToString(";") {
             "${it.id},${it.type},${it.face},${it.bonus},${it.slot?.name ?: "-"},${it.hexed},${it.stolen},${it.upgraded}," +
@@ -98,6 +98,7 @@ object SaveCodec {
             relics = list("relics", ',').map { RelicId.valueOf(it) }.toSet(),
             turnRerolls = int("turnRerolls"),
             lockedRelics = list("lockedRelics", ',').map { RelicId.valueOf(it) }.toSet(),
+            lockedDice = list("lockedDice", ',').map { DieType.valueOf(it) }.toSet(),
             upgradedRelics = list("upgradedRelics", ',').map { RelicId.valueOf(it) }.toSet(),
             shop = list("shop", ',').map { if (it == "-") null else RelicId.valueOf(it) },
             shopRerolls = int("shopRerolls"),

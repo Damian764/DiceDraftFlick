@@ -55,6 +55,8 @@ private val MARKS = mapOf(
     DieType.SPARK to "..## .##. ##..",
     DieType.GILDED to ".##. #..# .##.",
     DieType.PRISM to ".#.. ###. ####",
+    DieType.BLADE to "...# ..#. ##..",
+    DieType.HEART to "#..# #### .##.",
 )
 
 /** A 16 x 16 pixel die: outline, lit face, darker side below, square pips. */

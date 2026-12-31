@@ -5,6 +5,54 @@ import com.dicedraft.flick.config.Rules
 /** Every line of the game in Polish, keyed by the English. Change the wording here. */
 internal object Polish {
     val text: Map<String, String> = mapOf(
+        "In Attack, +%s damage." to
+            "W Ataku +%s obrażeń.",
+        "In Guard, heals %s." to
+            "W Obronie leczy %s.",
+        "BLADE" to
+            "OSTRZE",
+        "HEART" to
+            "SERCE",
+        "Tempered Steel" to
+            "Hartowana Stal",
+        "Upgraded dice in Attack deal +%s." to
+            "Ulepszone kości w Ataku zadają +%s.",
+        "Anvil Ward" to
+            "Kowalska Osłona",
+        "Each placed stamped face gives %s Shield." to
+            "Każda użyta ścianka z pieczęcią daje %s Tarczy.",
+        "Lucky Coin" to
+            "Szczęśliwa Moneta",
+        "Each bone die you place earns %s gold." to
+            "Każda użyta kość od Kościeja daje %s złota.",
+        "Rabbit's Foot" to
+            "Królicza Łapka",
+        "A skull bite costs %s%% less HP." to
+            "Ugryzienie czaszki zabiera o %s%% mniej HP.",
+        "Steel remembers, even when you do not. Bring me Echoes." to
+            "Stal pamięta, nawet gdy ty nie. Przynieś mi Echa.",
+        "Same day, new odds. Care to buy some luck?" to
+            "Ten sam dzień, nowe szanse. Kupisz trochę szczęścia?",
+        "I have dice nobody has rolled yet. Not in this loop." to
+            "Mam kości, którymi nikt jeszcze nie rzucał. Nie w tej pętli.",
+        "CAMP" to
+            "OBÓZ",
+        "ECHOES: %s" to
+            "ECHA: %s",
+        "Not rescued yet. Look for them in ? rooms and take their offer." to
+            "Jeszcze nieuratowani. Szukaj ich w pokojach ? i przyjmij ofertę.",
+        "Every run leaves Echoes behind. Spend them here; what you buy can show up in later runs." to
+            "Każda wyprawa zostawia Echa. Wydaj je tutaj, a zakupy pojawią się w kolejnych wyprawach.",
+        "BUY · %s" to
+            "KUP · %s",
+        "OWNED" to
+            "MASZ",
+        "%s is waiting at your camp." to
+            "%s czeka w twoim obozie.",
+        "+%s Echoes for the camp." to
+            "+%s Ech dla obozu.",
+        "Sold at the camp." to
+            "Do kupienia w obozie.",
         "Lantern" to
             "Latarnia",
         "The map shows %s more floors." to

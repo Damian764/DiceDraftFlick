@@ -3,6 +3,9 @@ package com.dicedraft.flick
 import com.dicedraft.flick.config.EventConfig
 import com.dicedraft.flick.config.EventId
 import com.dicedraft.flick.config.ZoneConfig
+import com.dicedraft.flick.engine.Camp
+import com.dicedraft.flick.engine.CampItem
+import com.dicedraft.flick.engine.Npc
 import com.dicedraft.flick.engine.Daily
 import com.dicedraft.flick.engine.Score
 import com.dicedraft.flick.config.RelicConfig
@@ -791,5 +794,30 @@ class GameEngineTest {
         far.forEach {
             assertEquals(it.kind == NodeKind.SHOP || it.kind == NodeKind.TREASURE, Fog.visible(s, it))
         }
+    }
+
+    @Test fun takingAnOfferBringsSomeoneToTheCampAndWalkingPastDoesNot() {
+        val s = GameEngine.newRun(7).copy(phase = Phase.EVENT, event = EventId.GAMBLER, gold = 50)
+        val bet = GameEngine.reduce(s, Action.ChooseEvent(0)).state
+        assertEquals(Npc.GAMBLER, Camp.rescue(s, bet))
+        assertEquals(null, Camp.rescue(s, GameEngine.reduce(s, Action.ChooseEvent(2)).state))
+    }
+
+    @Test fun theCampSellsOnlyWhatARescuedFriendHasAndOnlyForEchoes() {
+        val poor = Progress(echoes = 100)
+        assertEquals(poor, Camp.buy(poor, CampItem.BLADE_DIE))
+        val saved = poor.copy(rescued = setOf(Npc.COLLECTOR))
+        assertTrue(DieType.BLADE in saved.lockedDice)
+        val bought = Camp.buy(saved, CampItem.BLADE_DIE)
+        assertEquals(75, bought.echoes)
+        assertFalse(DieType.BLADE in bought.lockedDice)
+        assertEquals(bought, ProgressCodec.decode(ProgressCodec.encode(bought)))
+    }
+
+    @Test fun unboughtCampGoodsStayOutOfARun() {
+        val fresh = Progress()
+        assertTrue(CampItem.entries.mapNotNull { it.relic }.all { it in fresh.lockedRelics })
+        val s = GameEngine.newRun("7", lockedDice = fresh.lockedDice)
+        assertEquals(setOf(DieType.BLADE, DieType.HEART), SaveCodec.decode(SaveCodec.encode(s))!!.lockedDice)
     }
 }

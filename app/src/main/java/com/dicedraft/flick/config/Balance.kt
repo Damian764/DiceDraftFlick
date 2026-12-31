@@ -118,6 +118,8 @@ object DiceConfig {
         DieType.SPARK to DieDef(d6, 4, 6) { tr("In Charge, +%s extra Charge.", it) },
         DieType.GILDED to DieDef(d6, 2, 4) { tr("In any slot, earns %s gold.", it) },
         DieType.PRISM to DieDef(d6) { tr("Makes a pair with any die beside it.") },
+        DieType.BLADE to DieDef(d6, 2, 3) { tr("In Attack, +%s damage.", it) },
+        DieType.HEART to DieDef(d6, 2, 3) { tr("In Guard, heals %s.", it) },
         DieType.BONE to DieDef(d6) { tr("Knucklebones' gift. Gone at the end of the turn.") },
     )
     val faces: Map<DieType, List<Int>> = all.mapValues { it.value.faces }
@@ -206,6 +208,10 @@ object RelicConfig {
             if (it > 0) tr("Shops, loot, forges and campfires always show on the map.")
             else tr("Shops and loot always show on the map.")
         },
+        RelicId.TEMPERED_STEEL to rare("Tempered Steel", 2, 3) { tr("Upgraded dice in Attack deal +%s.", it) },
+        RelicId.ANVIL_WARD to common("Anvil Ward", 3, 5) { tr("Each placed stamped face gives %s Shield.", it) },
+        RelicId.LUCKY_COIN to common("Lucky Coin", 4, 7) { tr("Each bone die you place earns %s gold.", it) },
+        RelicId.RABBIT_FOOT to rare("Rabbit's Foot", 40, 70) { tr("A skull bite costs %s%% less HP.", it) },
     )
 }
 

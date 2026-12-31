@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.Npc
 import com.dicedraft.flick.engine.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +22,7 @@ import com.dicedraft.flick.ui.theme.Palette
 
 /** A short choice between fights: a story line, two or three options, then what happened. */
 @Composable
-fun EventOverlay(game: GameState, onChoose: (Int) -> Unit, onLeave: () -> Unit) {
+fun EventOverlay(game: GameState, rescued: Set<Npc>, onChoose: (Int) -> Unit, onLeave: () -> Unit) {
     val event = EventConfig.all.getValue(game.event ?: return)
     Scrim {
         Text("?", style = loud(60, Palette.gold))
@@ -54,6 +55,12 @@ fun EventOverlay(game: GameState, onChoose: (Int) -> Unit, onLeave: () -> Unit) 
             }
         } else {
             Text(result, style = loud(22, Palette.parchment))
+            Npc.entries.find { it.event == game.event && it in rescued }?.let {
+                Text(
+                    tr("%s is waiting at your camp.", tr(it.title)),
+                    fontSize = 14.sp, fontWeight = FontWeight.Black, color = Palette.shield, textAlign = TextAlign.Center,
+                )
+            }
             Button(onClick = onLeave, shape = PixelShape(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text(tr("CONTINUE"), fontWeight = FontWeight.Black)
             }

@@ -45,6 +45,7 @@ class PolishTest {
             addAll(events.flatMap { listOf(it.title, it.text) })
             addAll(choices.flatMap { listOf(it.label, it.detail) })
             addAll(Unlock.entries.map { it.requirement })
+            addAll(Npc.entries.flatMap { listOf(it.title, it.line) })
             addAll(Tutorial.lessons.flatMap { listOf(it.title, it.text, it.nudge) })
         }
         assertEquals(emptyList<String>(), missing(lines))
