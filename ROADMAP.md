@@ -4,9 +4,9 @@ The frame: the only way out of the dungeon is past the Ember Drake. Falling turn
 and only Knucklebones remembers. Each release below can be played on its own.
 
 ## 0.18 - The loop and the new map
-- [ ] Story: an opening screen, a loop counter, and lines that know about the loop
-- [ ] Map drawn as rooms with pictures instead of words (fixes text spilling out in Polish)
-- [ ] Each zone's map has its own floor
+- [x] Story: an opening screen, a loop counter, and lines that know about the loop
+- [x] Map drawn as rooms with pictures instead of words (fixes text spilling out in Polish)
+- [x] Each zone's map has its own floor
 
 ## 0.19 - Fog of war
 - [ ] See the next two floors and the boss; further rooms are shadows
