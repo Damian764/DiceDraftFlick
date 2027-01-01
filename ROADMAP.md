@@ -30,5 +30,8 @@ and only Knucklebones remembers. Each release below can be played on its own.
 ## 0.22 Content pack
 - [x] Three new enemies, three new events, four new relics
 
+## 0.23 Second content pack
+- [x] Twelve relics, three dice, three enemies, four events
+
 ## Maybe later
 - A camp you walk around (needs movement controls and much more art)

@@ -53,6 +53,9 @@ object Palette {
         DieType.BONE -> Color(0xFF453856)
         DieType.BLADE -> Color(0xFFB8CCE8)
         DieType.HEART -> Color(0xFFFF8FA3)
+        DieType.BRAMBLE -> Color(0xFF8DBB6A)
+        DieType.CINDER -> Color(0xFFE0784A)
+        DieType.WILD -> Color(0xFF6AD6D0)
     }
 }
 

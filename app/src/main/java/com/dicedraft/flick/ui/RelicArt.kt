@@ -64,6 +64,18 @@ private val ICONS: Map<RelicId, String> = mapOf(
     RelicId.SMOKE_CLOAK to "............ ....pppp.... ...pppppp... ...pkkkkp... ..ppkwkkpp.. ..pppkkppp.. .pppppppppp. .pppppppppp. .pp.pppp.pp. ..s..ss..s.. .s.s....s.s. ............",
     RelicId.KINDLING to "............ .....o...... .....oo..... ....orro.... ...oryyro... ...oryyro... ....orro.... ..nn.rr.nn.. ...nnnnnn... ....nnnn.... ..nn....nn.. ............",
     RelicId.TOWER_SHIELD to ".ssssssssss. .sbbbbbbbbs. .sbbbyybbbs. .sbbbyybbbs. .sbyyyyyybs. .sbyyyyyybs. .sbbbyybbbs. .sbbbyybbbs. .sbbbyybbbs. .sbbbbbbbbs. ..ssssssss.. ............",
+    RelicId.SMALL_FRY to "............ ............ ....oooo.... ..oooooo..o. .okooooooooo .oooooooooo. ..oooooo..o. ....oooo.... ............ ............ ............ ............",
+    RelicId.EVEN_KEEL to "............ .....w...... .....ww..... .....www.... .....wwww... .....wwwww.. .....n...... nnnnnnnnnnnn .nnnnnnnnnn. ..nnnnnnnn.. bb..bb..bb.. ..bb..bb..bb",
+    RelicId.ODD_SOCK to "............ ...rrrr..... ...wwww..... ...rrrr..... ...wwww..... ...rrrr..... ...wwwwr.... ...rrrrrrr.. ....wwwwwww. .....rrrrrr. ............ ............",
+    RelicId.WAR_HORN to "............ ..........yy ........yyyy ......nnnyyy ....nnnnnyyy ..nnnnnnnyyy .nnnnnnn.yyy .nnnn.....yy .nn......... .n.......... ............ ............",
+    RelicId.PIGGY_BANK to "............ .....yy..... ...pppppp... ..ppppkkpp.. .pppppppppp. .pkppppppppp pppppppppppp .ppppppppp.. ..pppppppp.. ..pp....pp.. ..pp....pp.. ............",
+    RelicId.THORN_MAIL to "..g......g.. ...gssssg... .ssssssssss. gssssssssssg .ss.ssss.ss. ...ssssss... ..gssssssg.. ...ssssss... ..gssssssg.. ...ssssss... ...ss..ss... ............",
+    RelicId.BANDAGES to "............ ....wwww.... ..wwwwwwww.. .wwwwrrwwww. .wwwwrrwwww. .wwrrrrrrww. .wwrrrrrrww. .wwwwrrwwww. .wwwwrrwwww. ..wwwwwwww.. ....wwww.... ............",
+    RelicId.BATTERY to "............ ....ssss.... ..kkkkkkkk.. ..kggggggk.. ..kgggyggk.. ..kggyyggk.. ..kgyyyygk.. ..kgggyygk.. ..kgggyggk.. ..kggggggk.. ..kkkkkkkk.. ............",
+    RelicId.EXECUTIONER to "............ ....sssn.... ..sssssn.... .ssssssn.... .ssssssn.... .ssssssn.... ..sssssn.... ....sssn.... .......n.... .......n.... .......n.... ......nnn...",
+    RelicId.LUCKY_SEVEN to "............ .rrrrrrrrrr. .rrrrrrrrrr. .rr.....rrr. .......rrr.. ......rrr... .....rrr.... .....rrr.... ....rrr..... ....rrr..... ....rrr..... ............",
+    RelicId.TRINITY to "............ .....yy..... ....yyyy.... ....yyyy.... .....yy..... ............ ..bb....rr.. .bbbb..rrrr. .bbbb..rrrr. ..bb....rr.. ............ ............",
+    RelicId.RED_FANG to "............ ..wwwwwwww.. ..wwwwwwww.. ...wwwwww... ...wwwwww... ....wwww.... ....www..... .....ww..... .....w...... ......r..... .....rrr.... ......r.....",
     RelicId.MISER to "..........w. .........ws. ........ws.. .......ws... ......ws.... ..y..ws..... ...yws...... ....yy...... ...n.y...... ..n......... .yy......... ............",
 )
 

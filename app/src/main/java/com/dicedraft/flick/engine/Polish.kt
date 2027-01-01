@@ -135,6 +135,156 @@ internal object Polish {
             "Rozbij",
         "+30 gold, lose 6 HP." to
             "+30 złota, tracisz 6 HP.",
+        "Small Fry" to
+            "Płotka",
+        "Each placed 2 or 3 gives %s Shield." to
+            "Każda położona 2 lub 3 daje %s Tarczy.",
+        "Even Keel" to
+            "Równy Kil",
+        "Even dice in Attack deal +%s." to
+            "Parzyste kości w Ataku zadają +%s.",
+        "Odd Sock" to
+            "Skarpeta nie do Pary",
+        "Each odd die in Evade adds +%s%% dodge." to
+            "Każda nieparzysta kość w Uniku daje +%s%% uniku.",
+        "War Horn" to
+            "Róg Bojowy",
+        "Attack +%s on every third turn." to
+            "Atak +%s co trzecią turę.",
+        "Piggy Bank" to
+            "Świnka Skarbonka",
+        "A Parry earns %s gold." to
+            "Parowanie daje %s złota.",
+        "Thorn Mail" to
+            "Kolczasta Kolczuga",
+        "A hit that hurts you deals %s damage back." to
+            "Cios, który cię rani, oddaje wrogowi %s obrażeń.",
+        "Bandages" to
+            "Bandaże",
+        "Heal %s after each fight won." to
+            "Leczysz %s po każdej wygranej walce.",
+        "Battery" to
+            "Bateria",
+        "Every fight starts with %s Charge." to
+            "Każda walka zaczyna się z %s Mocy.",
+        "Executioner" to
+            "Kat",
+        "Attack +%s against an enemy below half HP." to
+            "Atak +%s przeciw wrogowi poniżej połowy HP.",
+        "Lucky Seven" to
+            "Szczęśliwa Siódemka",
+        "Two dice in a slot that add to 7 deal %s damage." to
+            "Dwie kości w polu o sumie 7 zadają %s obrażeń.",
+        "Trinity" to
+            "Trójca",
+        "Using three slots in one turn deals %s damage." to
+            "Użycie trzech pól w jednej turze zadaje %s obrażeń.",
+        "Red Fang" to
+            "Czerwony Kieł",
+        "Heal %s%% of the damage your Attack deals." to
+            "Leczysz %s%% obrażeń zadanych Atakiem.",
+        "BRAMBLE" to
+            "CIERŃ",
+        "CINDER" to
+            "ŻAR",
+        "WILD" to
+            "DZIKA",
+        "In Guard, deals %s damage." to
+            "W Obronie zadaje %s obrażeń.",
+        "In Charge, adds %s Burn." to
+            "W polu Mocy dodaje %s Ognia.",
+        "Can roll an 8." to
+            "Może wyrzucić 8.",
+        "SEVEN" to
+            "SIÓDEMKA",
+        "TRINITY" to
+            "TRÓJCA",
+        "THORNS" to
+            "CIERNIE",
+        "Blood Bat" to
+            "Krwawy Nietoperz",
+        "SWOOP" to
+            "PIKOWANIE",
+        "DRAIN" to
+            "WYSYSANIE",
+        "HANG BACK" to
+            "ZAWISA Z TYŁU",
+        "FRENZY" to
+            "SZAŁ",
+        "Fast, and drinks to heal." to
+            "Szybki i leczy się krwią.",
+        "Rime Knight" to
+            "Rycerz Szronu",
+        "FROST EDGE" to
+            "MROŹNE OSTRZE",
+        "ICE WALL" to
+            "LODOWA ŚCIANA",
+        "RAISE SWORD" to
+            "UNOSI MIECZ",
+        "SHATTER" to
+            "ROZTRZASKANIE",
+        "Walls up and chills your dice." to
+            "Kryje się za lodem i mrozi kości.",
+        "Salamander" to
+            "Salamandra",
+        "TAIL FLICK" to
+            "ŚMIGNIĘCIE OGONEM",
+        "BURROW" to
+            "ZAKOPUJE SIĘ",
+        "GLOW" to
+            "ŻARZY SIĘ",
+        "FLAME JET" to
+            "STRUMIEŃ OGNIA",
+        "Curses dice and hides in the ash." to
+            "Przeklina kości i kryje się w popiele.",
+        "Burnt Library" to
+            "Spalona Biblioteka",
+        "One shelf survived. Your own handwriting is on a spine." to
+            "Ocalała jedna półka. Na grzbiecie widzisz własne pismo.",
+        "Read all night" to
+            "Czytaj całą noc",
+        "Lose 8 HP. +1 Flip in every fight." to
+            "Tracisz 8 HP. +1 Obrót w każdej walce.",
+        "Sell the books" to
+            "Sprzedaj księgi",
+        "+25 gold." to
+            "+25 złota.",
+        "Rusted Armoury" to
+            "Zardzewiała Zbrojownia",
+        "Most of it crumbles. Not all." to
+            "Większość się rozsypuje. Nie wszystko.",
+        "Dig through it" to
+            "Przekop stertę",
+        "60%: a relic. 40%: lose 8 HP." to
+            "60%: relikt. 40%: tracisz 8 HP.",
+        "Hone a die" to
+            "Naostrz kość",
+        "Lose 6 HP. Upgrade a die." to
+            "Tracisz 6 HP. Ulepszasz kość.",
+        "Pale Mushrooms" to
+            "Blade Grzyby",
+        "They glow. They smell like breakfast." to
+            "Świecą. Pachną jak śniadanie.",
+        "Eat one" to
+            "Zjedz jeden",
+        "60%: heal 20 HP. 40%: lose 8 HP." to
+            "60%: leczysz 20 HP. 40%: tracisz 8 HP.",
+        "Dry them and sell" to
+            "Ususz i sprzedaj",
+        "+18 gold." to
+            "+18 złota.",
+        "Forgotten Shrine" to
+            "Zapomniana Kapliczka",
+        "Whoever was worshipped here still takes coin." to
+            "Ktokolwiek był tu czczony, wciąż bierze monety.",
+        "Pay tribute" to
+            "Złóż daninę",
+        "Pay 45 gold. A rare relic." to
+            "Płacisz 45 złota. Rzadki relikt.",
+        "Pray" to
+            "Pomódl się",
+        "Heal 10 HP." to
+            "Leczysz 10 HP.",
         "OWNED" to
             "MASZ",
         "USE" to

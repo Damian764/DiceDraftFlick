@@ -19,7 +19,7 @@ object Rules {
     /** Floors of the map visible above the hero. */
     const val MAP_SIGHT = 2
 
-    const val PLAYER_HP = 33
+    const val PLAYER_HP = 36
     const val HEAL_BETWEEN_FIGHTS = 6
     /** Share of missing HP restored on entering a new zone. */
     const val ZONE_HEAL_PERCENT = 60
@@ -124,6 +124,9 @@ object DiceConfig {
         DieType.PRISM to DieDef(d6) { tr("Makes a pair with any die beside it.") },
         DieType.BLADE to DieDef(d6, 2, 3) { tr("In Attack, +%s damage.", it) },
         DieType.HEART to DieDef(d6, 2, 3) { tr("In Guard, heals %s.", it) },
+        DieType.BRAMBLE to DieDef(d6, 4, 6) { tr("In Guard, deals %s damage.", it) },
+        DieType.CINDER to DieDef(d6, 2, 3) { tr("In Charge, adds %s Burn.", it) },
+        DieType.WILD to DieDef(listOf(1, 2, 3, 5, 6, 8)) { tr("Can roll an 8.") },
         DieType.BONE to DieDef(d6) { tr("Knucklebones' gift. Gone at the end of the turn.") },
     )
     val faces: Map<DieType, List<Int>> = all.mapValues { it.value.faces }
@@ -220,6 +223,18 @@ object RelicConfig {
         RelicId.SMOKE_CLOAK to common("Smoke Cloak", 6, 10) { tr("A successful dodge adds %s Charge.", it) },
         RelicId.KINDLING to rare("Kindling", 2, 4) { tr("Your Burn deals +%s each turn.", it) },
         RelicId.TOWER_SHIELD to common("Tower Shield", 4, 7) { tr("Two dice in Guard give %s extra Shield.", it) },
+        RelicId.SMALL_FRY to common("Small Fry", 3, 4) { tr("Each placed 2 or 3 gives %s Shield.", it) },
+        RelicId.EVEN_KEEL to common("Even Keel", 2, 3) { tr("Even dice in Attack deal +%s.", it) },
+        RelicId.ODD_SOCK to common("Odd Sock", 12, 18) { tr("Each odd die in Evade adds +%s%% dodge.", it) },
+        RelicId.WAR_HORN to rare("War Horn", 16, 24) { tr("Attack +%s on every third turn.", it) },
+        RelicId.PIGGY_BANK to common("Piggy Bank", 8, 12) { tr("A Parry earns %s gold.", it) },
+        RelicId.THORN_MAIL to rare("Thorn Mail", 9, 14) { tr("A hit that hurts you deals %s damage back.", it) },
+        RelicId.BANDAGES to common("Bandages", 5, 7) { tr("Heal %s after each fight won.", it) },
+        RelicId.BATTERY to common("Battery", 7, 10) { tr("Every fight starts with %s Charge.", it) },
+        RelicId.EXECUTIONER to rare("Executioner", 8, 12) { tr("Attack +%s against an enemy below half HP.", it) },
+        RelicId.LUCKY_SEVEN to common("Lucky Seven", 12, 18) { tr("Two dice in a slot that add to 7 deal %s damage.", it) },
+        RelicId.TRINITY to epic("Trinity", 12, 20) { tr("Using three slots in one turn deals %s damage.", it) },
+        RelicId.RED_FANG to epic("Red Fang", 30, 45) { tr("Heal %s%% of the damage your Attack deals.", it) },
     )
 }
 
@@ -244,17 +259,17 @@ data class HeroDef(
 object HeroConfig {
     val all: Map<HeroId, HeroDef> = mapOf(
         HeroId.KNIGHT to HeroDef(
-            "Knight", "Balanced. No weakness.", hp = 33,
+            "Knight", "Balanced. No weakness.", hp = 36,
             dice = listOf(DieType.STONE, DieType.HEAVY), secondDice = listOf(DieType.PRISM, DieType.SPARK),
         ),
         HeroId.ROGUE to HeroDef(
             "Rogue", "+2 Flips, +25% dodge, dodges strike back. One Guard slot.",
-            hp = 40, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
+            hp = 43, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
             dice = listOf(DieType.SWINGY, DieType.GALE), secondDice = listOf(DieType.PRISM, DieType.GILDED),
         ),
         HeroId.BERSERKER to HeroDef(
             "Berserker", "Attack grows as HP drops. One Evade slot.",
-            hp = 37, evadeSlots = 1, ragePerHp = 4,
+            hp = 40, evadeSlots = 1, ragePerHp = 4,
             dice = listOf(DieType.VAMPIRE, DieType.EMBER), secondDice = listOf(DieType.HEAVY, DieType.FROST),
         ),
     )
@@ -376,6 +391,39 @@ object EnemyConfig {
             hpPercent = 90,
             trait = "Heals if your Guard is empty.",
         ),
+        EnemyId.BAT to EnemyDef(
+            "Blood Bat",
+            listOf(
+                Intent("SWOOP", speed = 6, damage = 12),
+                Intent("DRAIN", speed = 4, damage = 10, heal = 8),
+                Intent("HANG BACK", damage = 0, interrupt = 10),
+                Intent("FRENZY", speed = 5, damage = 20),
+            ),
+            hpPercent = 78,
+            trait = "Fast, and drinks to heal.",
+        ),
+        EnemyId.ICE_KNIGHT to EnemyDef(
+            "Rime Knight",
+            listOf(
+                Intent("FROST EDGE", speed = 2, damage = 14, hex = Hex.CHILL),
+                Intent("ICE WALL", speed = 1, damage = 9, shield = 12),
+                Intent("RAISE SWORD", damage = 0, interrupt = 15),
+                Intent("SHATTER", speed = 2, damage = 25, unblockable = true),
+            ),
+            hpPercent = 90,
+            trait = "Walls up and chills your dice.",
+        ),
+        EnemyId.SALAMANDER to EnemyDef(
+            "Salamander",
+            listOf(
+                Intent("TAIL FLICK", speed = 5, damage = 14, hex = Hex.FLIP_DIE),
+                Intent("BURROW", speed = 2, damage = 11, shield = 13),
+                Intent("GLOW", damage = 0, interrupt = 16, heal = 18),
+                Intent("FLAME JET", damage = 21, undodgeable = true),
+            ),
+            hpPercent = 92,
+            trait = "Curses dice and hides in the ash.",
+        ),
         EnemyId.GARGOYLE to EnemyDef(
             "Gargoyle",
             listOf(
@@ -486,15 +534,15 @@ data class ZoneDef(
 object ZoneConfig {
     val all = listOf(
         ZoneDef(
-            "THE DUNGEON", listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE, EnemyId.MIMIC), EnemyId.THORNBACK,
+            "THE DUNGEON", listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE, EnemyId.MIMIC, EnemyId.BAT), EnemyId.THORNBACK,
             hp = 50, hpPerStep = 4, damageBonus = 0, bossHp = 120, gold = 18, bossGold = 60,
         ),
         ZoneDef(
-            "FROZEN CRYPT", listOf(EnemyId.GARGOYLE, EnemyId.SKELETON, EnemyId.WRAITH, EnemyId.REVENANT, EnemyId.SOUL_EATER), EnemyId.WARDEN,
+            "FROZEN CRYPT", listOf(EnemyId.GARGOYLE, EnemyId.SKELETON, EnemyId.WRAITH, EnemyId.REVENANT, EnemyId.SOUL_EATER, EnemyId.ICE_KNIGHT), EnemyId.WARDEN,
             hp = 115, hpPerStep = 10, damageBonus = 6, bossHp = 295, gold = 22, bossGold = 80,
         ),
         ZoneDef(
-            "EMBER DEPTHS", listOf(EnemyId.IMP, EnemyId.HOUND, EnemyId.PRIEST, EnemyId.LAVA_MAW), EnemyId.DRAKE,
+            "EMBER DEPTHS", listOf(EnemyId.IMP, EnemyId.HOUND, EnemyId.PRIEST, EnemyId.LAVA_MAW, EnemyId.SALAMANDER), EnemyId.DRAKE,
             hp = 185, hpPerStep = 16, damageBonus = 12, bossHp = 475, gold = 26, bossGold = 120,
         ),
     )

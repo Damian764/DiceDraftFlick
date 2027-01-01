@@ -25,7 +25,7 @@ data class EventChoice(
 
 data class EventDef(val title: String, val text: String, val choices: List<EventChoice>)
 
-enum class EventId { ALTAR, SMITH, GAMBLER, SPRING, CHEST, COLLECTOR, SLEEPER, DUMMY, WELL, PRISONER, ORB }
+enum class EventId { ALTAR, SMITH, GAMBLER, SPRING, CHEST, COLLECTOR, SLEEPER, DUMMY, WELL, PRISONER, ORB, LIBRARY, ARMOURY, MUSHROOMS, SHRINE }
 
 object EventConfig {
     private val leave = EventChoice("Walk on", "Nothing happens.", Effect())
@@ -112,6 +112,37 @@ object EventConfig {
                 EventChoice("Touch it", "50%: a rare relic. 50%: -6 max HP.", Effect(relic = true, rare = true), Effect(maxHp = -6), 50),
                 EventChoice("Smash it", "+30 gold, lose 6 HP.", Effect(gold = 30, hp = -6)),
                 leave,
+            ),
+        ),
+        EventId.LIBRARY to EventDef(
+            "Burnt Library", "One shelf survived. Your own handwriting is on a spine.",
+            listOf(
+                EventChoice("Read all night", "Lose 8 HP. +1 Flip in every fight.", Effect(hp = -8, flips = 1)),
+                EventChoice("Sell the books", "+25 gold.", Effect(gold = 25)),
+                leave,
+            ),
+        ),
+        EventId.ARMOURY to EventDef(
+            "Rusted Armoury", "Most of it crumbles. Not all.",
+            listOf(
+                EventChoice("Dig through it", "60%: a relic. 40%: lose 8 HP.", Effect(relic = true), Effect(hp = -8), 60),
+                EventChoice("Hone a die", "Lose 6 HP. Upgrade a die.", Effect(hp = -6, upgradeDie = true)),
+                leave,
+            ),
+        ),
+        EventId.MUSHROOMS to EventDef(
+            "Pale Mushrooms", "They glow. They smell like breakfast.",
+            listOf(
+                EventChoice("Eat one", "60%: heal 20 HP. 40%: lose 8 HP.", Effect(hp = 20), Effect(hp = -8), 60),
+                EventChoice("Dry them and sell", "+18 gold.", Effect(gold = 18)),
+                leave,
+            ),
+        ),
+        EventId.SHRINE to EventDef(
+            "Forgotten Shrine", "Whoever was worshipped here still takes coin.",
+            listOf(
+                EventChoice("Pay tribute", "Pay 45 gold. A rare relic.", Effect(gold = -45, relic = true, rare = true)),
+                EventChoice("Pray", "Heal 10 HP.", Effect(hp = 10)),
             ),
         ),
     )

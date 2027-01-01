@@ -447,6 +447,15 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun polishOrb() = polishCapture("79-pl-orb-small", drafting().copy(phase = Phase.EVENT, event = EventId.ORB))
 
+    @Test fun bat() = capture("80-bat", facing(EnemyId.BAT, "Blood Bat").copy(turn = 2))
+    @Test fun iceKnight() = capture("81-ice-knight", facing(EnemyId.ICE_KNIGHT, "Rime Knight").copy(zone = 1, turn = 2))
+    @Test fun salamander() = capture("82-salamander", facing(EnemyId.SALAMANDER, "Salamander").copy(zone = 2, turn = 2))
+
+    @Test fun newestDice() = capture(
+        "83-newest-dice",
+        drafting().let { s -> s.copy(dice = s.dice.mapIndexed { i, d -> if (i < 3) d.copy(type = listOf(DieType.BRAMBLE, DieType.CINDER, DieType.WILD)[i]) else d }) },
+    )
+
     @Test fun newDice() = capture(
         "72-new-dice",
         drafting().let { s -> s.copy(dice = s.dice.mapIndexed { i, d -> if (i < 2) d.copy(type = listOf(DieType.BLADE, DieType.HEART)[i]) else d }) },

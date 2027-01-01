@@ -338,10 +338,48 @@ def lava_maw():
     return s
 
 
+def bat():
+    s = Sprite()
+    s.poly("wing", 12, 14, 1, 6, 2, 22, 5, 18, 8, 22, 10, 18, 13, 22)
+    s.poly("wing", 20, 14, 31, 6, 30, 22, 27, 18, 24, 22, 22, 18, 19, 22)
+    s.oval("hat", 10, 8, 22, 24)
+    s.poly("hat", 11, 11, 10, 2, 16, 9); s.poly("hat", 21, 11, 22, 2, 16, 9)
+    s.rect("eye", 12, 13, 14, 14); s.rect("eye", 18, 13, 20, 14)
+    s.rect("black", 13, 18, 19, 19); s.dot("white", 14, 19, 14, 20, 18, 19, 18, 20)
+    s.dot("red", 16, 22, 16, 25, 16, 27)
+    return s
+
+
+def ice_knight():
+    s = Sprite()
+    s.rect("blue", 10, 24, 14, 30); s.rect("blue", 18, 24, 22, 30)
+    s.rect("crystal", 9, 13, 23, 24); s.rect("blue", 9, 21, 23, 22)
+    s.oval("crystal", 4, 11, 12, 18); s.oval("crystal", 20, 11, 28, 18)
+    s.rect("steel", 11, 3, 21, 13); s.rect("black", 12, 7, 20, 9); s.rect("glow", 13, 8, 14, 8); s.rect("glow", 18, 8, 19, 8)
+    s.poly("crystal", 12, 3, 14, 0, 16, 3); s.poly("crystal", 17, 3, 19, 0, 20, 3)
+    s.poly("blade", 26, 22, 27, 3, 29, 1, 30, 4, 29, 22); s.rect("gold", 24, 21, 31, 22); s.rect("leather", 27, 23, 28, 26)
+    s.oval("steel", 2, 17, 11, 28); s.rect("crystal", 6, 19, 7, 26); s.rect("crystal", 4, 22, 9, 23)
+    return s
+
+
+def salamander():
+    s = Sprite()
+    s.poly("red", 20, 22, 28, 20, 30, 13, 27, 9, 31, 12, 31, 22, 24, 28)
+    s.oval("red", 6, 16, 25, 28)
+    s.oval("red", 3, 7, 19, 20)
+    s.rect("red", 7, 26, 10, 30); s.rect("red", 19, 26, 22, 30)
+    s.poly("fire", 9, 8, 11, 2, 13, 7); s.poly("fire", 14, 8, 18, 3, 18, 10); s.poly("fire", 18, 17, 23, 12, 23, 18)
+    s.rect("eye", 6, 11, 8, 13); s.rect("eye", 14, 11, 16, 13); s.dot("black", 7, 12, 15, 12)
+    s.rect("black", 7, 17, 15, 17)
+    s.oval("fire", 10, 21, 19, 26); s.dot("gold", 12, 23, 15, 24, 17, 22, 22, 19, 12, 20)
+    return s
+
+
 SPRITES = {"SKELETON": skeleton, "WRAITH": wraith, "REVENANT": revenant, "IMP": imp,
            "HOUND": hound, "PRIEST": priest, "DRAKE": drake, "ROGUE": rogue, "BERSERKER": berserker, "HERO": hero, "GOBLIN": goblin, "THORNBACK": golem, "JINX": weaver,
            "WARDEN": warden, "CUTPURSE": cutpurse, "OOZE": ooze, "GARGOYLE": gargoyle,
-           "MIMIC": mimic, "SOUL_EATER": soul_eater, "LAVA_MAW": lava_maw}
+           "MIMIC": mimic, "SOUL_EATER": soul_eater, "LAVA_MAW": lava_maw,
+           "BAT": bat, "ICE_KNIGHT": ice_knight, "SALAMANDER": salamander}
 KOTLIN = "app/src/main/java/com/dicedraft/flick/ui/PixelSprites.kt"
 
 

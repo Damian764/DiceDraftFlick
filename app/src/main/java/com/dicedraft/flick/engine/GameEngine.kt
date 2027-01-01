@@ -99,7 +99,7 @@ object GameEngine {
         if (state.level >= 5 && kind == NodeKind.BOSS) hp = hp * Rules.LEVEL_BOSS_HP_PERCENT / 100
         val index = if (state.enemy.name.isEmpty()) 0 else state.fightIndex + 1
         val fresh = state.copy(
-            fightIndex = index, turn = 1, playerShield = 0, charge = 0, elite = elite,
+            fightIndex = index, turn = 1, playerShield = 0, charge = Combat.relic(state, RelicId.BATTERY), elite = elite,
             heavyStrikeReady = false, enemyStunned = false, rewards = emptyList(), shop = emptyList(),
             combatRerolls = Combat.relic(state, RelicId.QUICK_HAND),
             enemy = EnemyState(id, def.name, hp, hp, 0, def.pattern.first()),
@@ -332,7 +332,10 @@ object GameEngine {
             dice = state.dice.filter { it.type != DieType.BONE },
             gold = state.gold + prize + Combat.relic(state, RelicId.GOLD_TOOTH),
             playerMaxHp = state.playerMaxHp + eliteHp,
-            playerHp = state.playerHp + eliteHp,
+            playerHp = minOf(
+                state.playerHp + eliteHp + Combat.relic(state, RelicId.BANDAGES),
+                state.playerMaxHp + eliteHp,
+            ),
         )
         if (boss && !state.endless && state.zone == ZoneConfig.all.lastIndex) {
             return paid.copy(afterResolve = Phase.GAME_OVER, victory = true)
@@ -616,7 +619,8 @@ object GameEngine {
             }
             NodeKind.EVENT -> {
                 val rng = Rng(Seeds.mix(state.seed, place(state, node.row), node.col, -3))
-                val event = rng.pick(EventId.entries)
+                // People the camp needs turn up twice as often as other rooms.
+                val event = rng.pick(EventId.entries + Npc.entries.map { it.event })
                 moved.copy(phase = Phase.EVENT, event = event, eventResult = null, rngState = rng.state)
             }
             NodeKind.FORGE -> {

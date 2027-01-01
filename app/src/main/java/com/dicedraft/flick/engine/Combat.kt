@@ -77,7 +77,8 @@ object Combat {
             val bounced = slot == SlotType.ATTACK &&
                 state.enemy.id == EnemyId.GARGOYLE && d.value < Rules.STONE_SKIN_MIN
             val steel = if (slot == SlotType.ATTACK && d.upgraded) relic(state, RelicId.TEMPERED_STEEL) else 0
-            return if (bounced) 0 else (d.value + mark) * times + metal + steel
+            val keel = if (slot == SlotType.ATTACK && d.value % 2 == 0) relic(state, RelicId.EVEN_KEEL) else 0
+            return if (bounced) 0 else (d.value + mark) * times + metal + steel + keel
         }
         val combo = combo(state, slot)
         var total = dice.sumOf(::power)
@@ -105,6 +106,8 @@ object Combat {
         if (state.playerHp * 2 < state.playerMaxHp) bonus += relic(state, RelicId.BLOOD_PACT)
         bonus += min(relic(state, RelicId.MISER), state.gold / 25)
         if (state.diceIn(SlotType.ATTACK).size == 1) bonus += relic(state, RelicId.LONE_WOLF)
+        if (state.turn % 3 == 0) bonus += relic(state, RelicId.WAR_HORN)
+        if (state.enemy.hp * 2 < state.enemy.maxHp) bonus += relic(state, RelicId.EXECUTIONER)
         return bonus
     }
 
@@ -132,7 +135,8 @@ object Combat {
         val pair = if (combo(state, SlotType.EVADE) == Combo.PAIR) Rules.EVADE_PAIR_BONUS else 0
         val hero = HeroConfig.all.getValue(state.hero).dodgeBonus
         val gale = effect(state.diceIn(SlotType.EVADE), DieType.GALE)
-        return (margin * Rules.EVADE_PERCENT_PER_PIP + pair + hero + gale).coerceIn(0, Rules.EVADE_MAX_PERCENT)
+        val sock = state.diceIn(SlotType.EVADE).count { it.value % 2 == 1 } * relic(state, RelicId.ODD_SOCK)
+        return (margin * Rules.EVADE_PERCENT_PER_PIP + pair + hero + gale + sock).coerceIn(0, Rules.EVADE_MAX_PERCENT)
     }
 
     /** Parry compares the Guard dice, plus the Stone die bonus, with the incoming hit. */
@@ -233,6 +237,7 @@ object Combat {
             }
         }
 
+        if (attack > 0) heal((state.enemy.hp - enemyHp) * relic(state, RelicId.RED_FANG) / 100)
         if (combo(state, SlotType.ATTACK) == Combo.RUN) heal(relic(state, RelicId.LEECH))
         heal(effect(state.diceIn(SlotType.ATTACK), DieType.VAMPIRE))
         val kindled = effect(state.diceIn(SlotType.ATTACK), DieType.EMBER) +
@@ -262,6 +267,12 @@ object Combat {
         }
 
         heal(effect(state.diceIn(SlotType.GUARD), DieType.HEART))
+        zap(effect(state.diceIn(SlotType.GUARD), DieType.BRAMBLE), tr("BRAMBLE"))
+        val smoulder = effect(state.diceIn(SlotType.CHARGE), DieType.CINDER)
+        if (smoulder > 0) {
+            burn += smoulder
+            step(StepKind.ATTACK, tr("BURN %s", burn), onEnemy = true)
+        }
         val placed = state.dice.filter { it.slot != null }
         val anvilShield = placed.count { it.stamp != null } * relic(state, RelicId.ANVIL_WARD)
         if (anvilShield > 0) {
@@ -272,6 +283,18 @@ object Combat {
             val tower = relic(state, RelicId.TOWER_SHIELD)
             shield += tower
             step(StepKind.GUARD, tr("+%s SHIELD", tower), onEnemy = false)
+        }
+        val small = placed.count { it.value in 2..3 } * relic(state, RelicId.SMALL_FRY)
+        if (small > 0) {
+            shield += small
+            step(StepKind.GUARD, tr("+%s SHIELD", small), onEnemy = false)
+        }
+        val sevens = SlotType.entries.count { slot ->
+            state.diceIn(slot).let { it.size == 2 && it.sumOf { d -> d.value } == 7 }
+        }
+        zap(sevens * relic(state, RelicId.LUCKY_SEVEN), tr("SEVEN"))
+        if (SlotType.entries.count { state.diceIn(it).isNotEmpty() } >= 3) {
+            zap(relic(state, RelicId.TRINITY), tr("TRINITY"))
         }
         zap(placed.count { it.face == 1 } * relic(state, RelicId.SNAKE_EYES), tr("SNAKE EYES"))
         val lucky = placed.count { it.value >= 6 } * relic(state, RelicId.LUCKY_SIX)
@@ -355,6 +378,11 @@ object Combat {
                     damage(reflect)
                     step(StepKind.PARRY, tr("PARRY! -%s", reflect), onEnemy = true)
                     addCharge(relic(state, RelicId.RIPOSTE))
+                    val saved = relic(state, RelicId.PIGGY_BANK)
+                    if (saved > 0) {
+                        gold += saved
+                        step(StepKind.HEAL, tr("+%s GOLD", saved), onEnemy = false)
+                    }
                 }
                 dodged -> {
                     step(StepKind.DODGE, tr("DODGED"), onEnemy = false)
@@ -371,6 +399,7 @@ object Combat {
                     hp = max(0, hp - (incoming - blocked))
                     val text = if (incoming - blocked > 0) "-${incoming - blocked}" else tr("BLOCKED")
                     step(StepKind.ENEMY_HIT, text, onEnemy = false)
+                    if (incoming > blocked && hp > 0) zap(relic(state, RelicId.THORN_MAIL), tr("THORNS"))
                     if (state.enemy.id == EnemyId.MIMIC && incoming > blocked) {
                         val stolen = min(Rules.MIMIC_GOLD, state.gold + gold)
                         if (stolen > 0) {

@@ -862,4 +862,23 @@ class GameEngineTest {
         assertEquals(50 - 6 + Rules.MAW_HEAL, maw.put(0, SlotType.ATTACK).end().enemy.hp)
         assertEquals(50 - 6, maw.put(0, SlotType.ATTACK).put(1, SlotType.GUARD).end().enemy.hp)
     }
+
+    @Test fun theDozenRelicsPullTheirWeight() {
+        fun with(relic: RelicId, vararg faces: Int) = drafting(*faces).copy(relics = setOf(relic))
+        assertEquals(100 - 6, with(RelicId.EVEN_KEEL, 4).put(0, SlotType.ATTACK).end().enemy.hp)
+        assertEquals(100 - 7 - 12, with(RelicId.LUCKY_SEVEN, 5, 2).both(SlotType.ATTACK).end().enemy.hp)
+        val three = with(RelicId.TRINITY, 5, 3, 1).put(0, SlotType.ATTACK).put(1, SlotType.GUARD).put(2, SlotType.CHARGE)
+        assertEquals(100 - 5 - 12, three.end().enemy.hp)
+        val hurt = with(RelicId.RED_FANG, 5).copy(playerHp = 10).put(0, SlotType.ATTACK)
+        assertEquals(11, Combat.preview(hurt.copy(enemy = hurt.enemy.copy(intent = Intent("WAIT", 0)))).let { hurt.playerHp + it.healed })
+        assertEquals(100 - 9, with(RelicId.THORN_MAIL, 1).end().enemy.hp)
+    }
+
+    @Test fun theNewDiceWork() {
+        val base = drafting(4, 4)
+        val bramble = base.copy(dice = listOf(Die(0, DieType.BRAMBLE, 4))).put(0, SlotType.GUARD)
+        assertEquals(96, bramble.end().enemy.hp)
+        val cinder = base.copy(dice = listOf(Die(0, DieType.CINDER, 4))).put(0, SlotType.CHARGE)
+        assertEquals(98, cinder.end().enemy.hp)
+    }
 }
