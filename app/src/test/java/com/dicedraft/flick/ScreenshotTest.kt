@@ -445,11 +445,7 @@ class ScreenshotTest {
     @Test fun lavaMaw() = capture("78-lava-maw", facing(EnemyId.LAVA_MAW, "Lava Maw").copy(zone = 2))
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
-    fun polishOrb() {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        File(app.filesDir, "progress.save").writeText(ProgressCodec.encode(campers("pl")))
-        capture("79-pl-orb-small", drafting().copy(phase = Phase.EVENT, event = EventId.ORB))
-    }
+    fun polishOrb() = polishCapture("79-pl-orb-small", drafting().copy(phase = Phase.EVENT, event = EventId.ORB))
 
     @Test fun newDice() = capture(
         "72-new-dice",
