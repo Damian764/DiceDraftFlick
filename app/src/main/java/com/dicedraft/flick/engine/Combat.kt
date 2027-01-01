@@ -104,6 +104,7 @@ object Combat {
         if (state.turn == 1) bonus += relic(state, RelicId.OPENING_MOVE)
         if (state.playerHp * 2 < state.playerMaxHp) bonus += relic(state, RelicId.BLOOD_PACT)
         bonus += min(relic(state, RelicId.MISER), state.gold / 25)
+        if (state.diceIn(SlotType.ATTACK).size == 1) bonus += relic(state, RelicId.LONE_WOLF)
         return bonus
     }
 
@@ -267,6 +268,11 @@ object Combat {
             shield += anvilShield
             step(StepKind.GUARD, tr("+%s SHIELD", anvilShield), onEnemy = false)
         }
+        if (state.diceIn(SlotType.GUARD).size >= 2 && has(RelicId.TOWER_SHIELD)) {
+            val tower = relic(state, RelicId.TOWER_SHIELD)
+            shield += tower
+            step(StepKind.GUARD, tr("+%s SHIELD", tower), onEnemy = false)
+        }
         zap(placed.count { it.face == 1 } * relic(state, RelicId.SNAKE_EYES), tr("SNAKE EYES"))
         val lucky = placed.count { it.value >= 6 } * relic(state, RelicId.LUCKY_SIX)
         val earned = effect(placed, DieType.GILDED) +
@@ -316,6 +322,18 @@ object Combat {
 
         // The enemy only acts if both sides are still standing.
         if (enemyHp > 0 && hp > 0) {
+            // What the new enemies feed on, read from the dice just placed.
+            val fed = when {
+                state.enemyStunned -> 0
+                state.enemy.id == EnemyId.SOUL_EATER -> placed.count { it.value >= 6 } * Rules.SOUL_HEAL
+                state.enemy.id == EnemyId.LAVA_MAW && state.diceIn(SlotType.GUARD).isEmpty() -> Rules.MAW_HEAL
+                else -> 0
+            }
+            val back = min(fed, state.enemy.maxHp - enemyHp)
+            if (back > 0) {
+                enemyHp += back
+                step(StepKind.WIND_UP, tr("ENEMY +%s HP", back), onEnemy = true)
+            }
             if (!state.enemyStunned && !interrupted && intent.heal > 0) {
                 val gained = min(intent.heal, state.enemy.maxHp - enemyHp)
                 if (gained > 0) {
@@ -342,6 +360,7 @@ object Combat {
                     step(StepKind.DODGE, tr("DODGED"), onEnemy = false)
                     zap(HeroConfig.all.getValue(state.hero).dodgeDamage, tr("COUNTER"))
                     zap(relic(state, RelicId.ACROBAT), tr("ACROBAT"))
+                    addCharge(relic(state, RelicId.SMOKE_CLOAK))
                 }
                 else -> {
                     if (state.diceIn(SlotType.EVADE).isNotEmpty()) {
@@ -352,11 +371,18 @@ object Combat {
                     hp = max(0, hp - (incoming - blocked))
                     val text = if (incoming - blocked > 0) "-${incoming - blocked}" else tr("BLOCKED")
                     step(StepKind.ENEMY_HIT, text, onEnemy = false)
+                    if (state.enemy.id == EnemyId.MIMIC && incoming > blocked) {
+                        val stolen = min(Rules.MIMIC_GOLD, state.gold + gold)
+                        if (stolen > 0) {
+                            gold -= stolen
+                            step(StepKind.THORNS, tr("STOLEN -%s GOLD", stolen), onEnemy = false)
+                        }
+                    }
                 }
             }
         }
 
-        if (hp > 0) zap(burn, tr("BURN"))
+        if (hp > 0 && burn > 0) zap(burn + relic(state, RelicId.KINDLING), tr("BURN"))
 
         val bounty = min(overkill / Rules.OVERKILL_PER_GOLD, Rules.OVERKILL_GOLD_MAX)
         if (enemyHp == 0 && hp > 0 && bounty > 0) {

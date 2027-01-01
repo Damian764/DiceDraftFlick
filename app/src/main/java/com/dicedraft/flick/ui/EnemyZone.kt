@@ -202,7 +202,8 @@ fun EnemyZone(
                     tr(def.rule), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFFFF8A5A),
                 )
             }
-            if (enemy.id == EnemyId.GARGOYLE || enemy.id == EnemyId.THORNBACK) {
+            val standing = setOf(EnemyId.GARGOYLE, EnemyId.THORNBACK, EnemyId.MIMIC, EnemyId.SOUL_EATER, EnemyId.LAVA_MAW)
+            if (enemy.id in standing) {
                 Text(
                     tr(def.trait),
                     fontSize = 11.sp, fontWeight = FontWeight.Black, color = Palette.gold,

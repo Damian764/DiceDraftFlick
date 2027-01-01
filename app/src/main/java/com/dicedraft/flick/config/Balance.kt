@@ -12,6 +12,10 @@ import com.dicedraft.flick.model.Tier
 import com.dicedraft.flick.model.Work
 
 object Rules {
+    const val MIMIC_GOLD = 8
+    const val SOUL_HEAL = 6
+    const val MAW_HEAL = 14
+
     /** Floors of the map visible above the hero. */
     const val MAP_SIGHT = 2
 
@@ -212,6 +216,10 @@ object RelicConfig {
         RelicId.ANVIL_WARD to common("Anvil Ward", 3, 5) { tr("Each placed stamped face gives %s Shield.", it) },
         RelicId.LUCKY_COIN to common("Lucky Coin", 4, 7) { tr("Each bone die you place earns %s gold.", it) },
         RelicId.RABBIT_FOOT to rare("Rabbit's Foot", 40, 70) { tr("A skull bite costs %s%% less HP.", it) },
+        RelicId.LONE_WOLF to common("Lone Wolf", 5, 8) { tr("A single die in Attack deals +%s.", it) },
+        RelicId.SMOKE_CLOAK to common("Smoke Cloak", 6, 10) { tr("A successful dodge adds %s Charge.", it) },
+        RelicId.KINDLING to rare("Kindling", 2, 4) { tr("Your Burn deals +%s each turn.", it) },
+        RelicId.TOWER_SHIELD to common("Tower Shield", 4, 7) { tr("Two dice in Guard give %s extra Shield.", it) },
     )
 }
 
@@ -241,7 +249,7 @@ object HeroConfig {
         ),
         HeroId.ROGUE to HeroDef(
             "Rogue", "+2 Flips, +25% dodge, dodges strike back. One Guard slot.",
-            hp = 38, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
+            hp = 40, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
             dice = listOf(DieType.SWINGY, DieType.GALE), secondDice = listOf(DieType.PRISM, DieType.GILDED),
         ),
         HeroId.BERSERKER to HeroDef(
@@ -334,6 +342,39 @@ object EnemyConfig {
             ),
             hpPercent = 90,
             trait = "Heals unless interrupted.",
+        ),
+        EnemyId.MIMIC to EnemyDef(
+            "Mimic",
+            listOf(
+                Intent("CHOMP", speed = 2, damage = 14),
+                Intent("TONGUE LASH", speed = 5, damage = 10),
+                Intent("PLAY DEAD", damage = 0, interrupt = 12),
+                Intent("LID SLAM", speed = 1, damage = 21),
+            ),
+            hpPercent = 95,
+            trait = "Its bites steal your gold.",
+        ),
+        EnemyId.SOUL_EATER to EnemyDef(
+            "Soul Eater",
+            listOf(
+                Intent("GNAW", speed = 3, damage = 13),
+                Intent("WAIL", damage = 12, undodgeable = true),
+                Intent("FEAST", damage = 0, interrupt = 13, heal = 14),
+                Intent("REND", speed = 2, damage = 22),
+            ),
+            hpPercent = 85,
+            trait = "Heals for each die of 6 or more you place.",
+        ),
+        EnemyId.LAVA_MAW to EnemyDef(
+            "Lava Maw",
+            listOf(
+                Intent("SPIT", speed = 3, damage = 15),
+                Intent("CRUSH", speed = 1, damage = 24),
+                Intent("SWELL", damage = 0, interrupt = 17),
+                Intent("ERUPTION", damage = 18, undodgeable = true),
+            ),
+            hpPercent = 90,
+            trait = "Heals if your Guard is empty.",
         ),
         EnemyId.GARGOYLE to EnemyDef(
             "Gargoyle",
@@ -445,15 +486,15 @@ data class ZoneDef(
 object ZoneConfig {
     val all = listOf(
         ZoneDef(
-            "THE DUNGEON", listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE), EnemyId.THORNBACK,
+            "THE DUNGEON", listOf(EnemyId.GOBLIN, EnemyId.JINX, EnemyId.CUTPURSE, EnemyId.OOZE, EnemyId.MIMIC), EnemyId.THORNBACK,
             hp = 50, hpPerStep = 4, damageBonus = 0, bossHp = 120, gold = 18, bossGold = 60,
         ),
         ZoneDef(
-            "FROZEN CRYPT", listOf(EnemyId.GARGOYLE, EnemyId.SKELETON, EnemyId.WRAITH, EnemyId.REVENANT), EnemyId.WARDEN,
+            "FROZEN CRYPT", listOf(EnemyId.GARGOYLE, EnemyId.SKELETON, EnemyId.WRAITH, EnemyId.REVENANT, EnemyId.SOUL_EATER), EnemyId.WARDEN,
             hp = 115, hpPerStep = 10, damageBonus = 6, bossHp = 295, gold = 22, bossGold = 80,
         ),
         ZoneDef(
-            "EMBER DEPTHS", listOf(EnemyId.IMP, EnemyId.HOUND, EnemyId.PRIEST), EnemyId.DRAKE,
+            "EMBER DEPTHS", listOf(EnemyId.IMP, EnemyId.HOUND, EnemyId.PRIEST, EnemyId.LAVA_MAW), EnemyId.DRAKE,
             hp = 185, hpPerStep = 16, damageBonus = 12, bossHp = 475, gold = 26, bossGold = 120,
         ),
     )

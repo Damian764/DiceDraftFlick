@@ -436,6 +436,21 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w360dp-h1100dp-xhdpi")
     fun newRunDice() = menu("75-pl-new-run-dice", sample().copy(settings = Settings(language = "pl"))) { tap("NOWA WYPRAWA") }
 
+    private fun facing(id: EnemyId, name: String) = drafting().let {
+        it.copy(enemy = it.enemy.copy(id = id, name = name))
+    }
+
+    @Test fun mimic() = capture("76-mimic", facing(EnemyId.MIMIC, "Mimic"))
+    @Test fun soulEater() = capture("77-soul-eater", facing(EnemyId.SOUL_EATER, "Soul Eater").copy(zone = 1))
+    @Test fun lavaMaw() = capture("78-lava-maw", facing(EnemyId.LAVA_MAW, "Lava Maw").copy(zone = 2))
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun polishOrb() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        File(app.filesDir, "progress.save").writeText(ProgressCodec.encode(campers("pl")))
+        capture("79-pl-orb-small", drafting().copy(phase = Phase.EVENT, event = EventId.ORB))
+    }
+
     @Test fun newDice() = capture(
         "72-new-dice",
         drafting().let { s -> s.copy(dice = s.dice.mapIndexed { i, d -> if (i < 2) d.copy(type = listOf(DieType.BLADE, DieType.HEART)[i]) else d }) },

@@ -60,6 +60,10 @@ private val ICONS: Map<RelicId, String> = mapOf(
     RelicId.RABBIT_FOOT to ".....yy..... .....yy..... ....kkkk.... ....wwww.... ....wwww.... ...wwwwww... ...wwwwww... ...wwwwww... ...wpwwpw... ...wwwwww... ....w..w.... ............",
     RelicId.LANTERN to "....kkkk.... ...k....k... ...kkkkkk... ..kkkkkkkk.. ..kyyyyyyk.. ..kyyooyyk.. ..kyorroyk.. ..kyorroyk.. ..kyyooyyk.. ..kkkkkkkk.. ...kkkkkk... ............",
     RelicId.TREASURE_MAP to "............ .nnnnnnnnnn. .nwwwwwwwwn. .nwnwwwwwwn. .nwwnwwwrwr. .nwwwnwwwrwn .nwwwwnwrwrn .nwggwwnwwwn .nggggwwwwwn .nwwwwwwwwn. .nnnnnnnnnn. ............",
+    RelicId.LONE_WOLF to "............ ..s.....s... ..ss...ss... ..sssssss... .sssssssss.. .sysssssys.. .sssssssss.. ..sssssss... ...swwws.... ....wkw..... .....w...... ............",
+    RelicId.SMOKE_CLOAK to "............ ....pppp.... ...pppppp... ...pkkkkp... ..ppkwkkpp.. ..pppkkppp.. .pppppppppp. .pppppppppp. .pp.pppp.pp. ..s..ss..s.. .s.s....s.s. ............",
+    RelicId.KINDLING to "............ .....o...... .....oo..... ....orro.... ...oryyro... ...oryyro... ....orro.... ..nn.rr.nn.. ...nnnnnn... ....nnnn.... ..nn....nn.. ............",
+    RelicId.TOWER_SHIELD to ".ssssssssss. .sbbbbbbbbs. .sbbbyybbbs. .sbbbyybbbs. .sbyyyyyybs. .sbyyyyyybs. .sbbbyybbbs. .sbbbyybbbs. .sbbbyybbbs. .sbbbbbbbbs. ..ssssssss.. ............",
     RelicId.MISER to "..........w. .........ws. ........ws.. .......ws... ......ws.... ..y..ws..... ...yws...... ....yy...... ...n.y...... ..n......... .yy......... ............",
 )
 

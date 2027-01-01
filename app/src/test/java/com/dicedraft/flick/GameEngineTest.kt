@@ -845,4 +845,21 @@ class GameEngineTest {
         assertEquals(bought, ProgressCodec.decode(ProgressCodec.encode(bought)))
         assertEquals(rich, Camp.swap(rich, CampItem.ROGUE_SET))
     }
+
+    @Test fun aMimicStealsGoldOnlyWhenItHurtsYou() {
+        val base = drafting(1, intent = Intent("CHOMP", 9))
+        val s = base.copy(gold = 20, enemy = base.enemy.copy(id = EnemyId.MIMIC))
+        assertEquals(20 - Rules.MIMIC_GOLD, s.end().gold)
+        val blocked = drafting(6, 5, intent = Intent("CHOMP", 9)).copy(gold = 20, enemy = s.enemy.copy(intent = Intent("CHOMP", 9)))
+        assertEquals(20, blocked.both(SlotType.GUARD).end().gold)
+    }
+
+    @Test fun theNewHealersFeedOnYourPlacement() {
+        val base = drafting(6, 2)
+        val eater = base.copy(enemy = base.enemy.copy(id = EnemyId.SOUL_EATER, hp = 50))
+        assertEquals(50 - 6 + Rules.SOUL_HEAL, eater.put(0, SlotType.ATTACK).end().enemy.hp)
+        val maw = base.copy(enemy = base.enemy.copy(id = EnemyId.LAVA_MAW, hp = 50))
+        assertEquals(50 - 6 + Rules.MAW_HEAL, maw.put(0, SlotType.ATTACK).end().enemy.hp)
+        assertEquals(50 - 6, maw.put(0, SlotType.ATTACK).put(1, SlotType.GUARD).end().enemy.hp)
+    }
 }

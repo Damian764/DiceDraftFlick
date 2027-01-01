@@ -27,5 +27,8 @@ and only Knucklebones remembers. Each release below can be played on its own.
 - [x] A second set for each hero, unlocked in the camp
 - [x] Balance check with the simulator
 
+## 0.22 Content pack
+- [x] Three new enemies, three new events, four new relics
+
 ## Maybe later
 - A camp you walk around (needs movement controls and much more art)

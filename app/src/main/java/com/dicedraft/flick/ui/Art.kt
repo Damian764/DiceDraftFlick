@@ -26,6 +26,9 @@ private fun spriteOf(id: EnemyId) = when (id) {
     EnemyId.HOUND -> SPRITE_HOUND
     EnemyId.PRIEST -> SPRITE_PRIEST
     EnemyId.DRAKE -> SPRITE_DRAKE
+    EnemyId.MIMIC -> SPRITE_MIMIC
+    EnemyId.SOUL_EATER -> SPRITE_SOUL_EATER
+    EnemyId.LAVA_MAW -> SPRITE_LAVA_MAW
 }
 
 /** Two-frame idle animation. */

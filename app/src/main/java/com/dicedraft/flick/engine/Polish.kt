@@ -45,6 +45,96 @@ internal object Polish {
             "Każda wyprawa zostawia Echa. Wydaj je tutaj, a zakupy pojawią się w kolejnych wyprawach.",
         "BUY · %s" to
             "KUP · %s",
+        "Mimic" to
+            "Mimik",
+        "CHOMP" to
+            "KŁAPNIĘCIE",
+        "TONGUE LASH" to
+            "SMAGNIĘCIE JĘZOREM",
+        "PLAY DEAD" to
+            "UDAJE MARTWEGO",
+        "LID SLAM" to
+            "CIOS WIEKIEM",
+        "Its bites steal your gold." to
+            "Jego ugryzienia kradną złoto.",
+        "Soul Eater" to
+            "Pożeracz Dusz",
+        "GNAW" to
+            "OGRYZANIE",
+        "WAIL" to
+            "ZAWODZENIE",
+        "FEAST" to
+            "UCZTA",
+        "REND" to
+            "ROZDARCIE",
+        "Heals for each die of 6 or more you place." to
+            "Leczy się za każdą położoną kość o wartości 6+.",
+        "Lava Maw" to
+            "Paszcza Lawy",
+        "SPIT" to
+            "PLUNIĘCIE",
+        "CRUSH" to
+            "ZMIAŻDŻENIE",
+        "SWELL" to
+            "NABRZMIEWA",
+        "ERUPTION" to
+            "ERUPCJA",
+        "Heals if your Guard is empty." to
+            "Leczy się, gdy Obrona jest pusta.",
+        "Lone Wolf" to
+            "Samotny Wilk",
+        "A single die in Attack deals +%s." to
+            "Jedna kość w Ataku zadaje +%s.",
+        "Smoke Cloak" to
+            "Płaszcz z Dymu",
+        "A successful dodge adds %s Charge." to
+            "Udany unik dodaje %s Mocy.",
+        "Kindling" to
+            "Podpałka",
+        "Your Burn deals +%s each turn." to
+            "Twój Ogień zadaje +%s co turę.",
+        "Tower Shield" to
+            "Pawęż",
+        "Two dice in Guard give %s extra Shield." to
+            "Dwie kości w Obronie dają %s dodatkowej Tarczy.",
+        "STOLEN -%s GOLD" to
+            "KRADZIEŻ -%s ZŁOTA",
+        "Wishing Well" to
+            "Studnia Życzeń",
+        "Far below, something glitters and something splashes." to
+            "Głęboko w dole coś błyszczy i coś pluska.",
+        "Toss a wish" to
+            "Wrzuć monetę",
+        "Pay 25 gold. +6 max HP." to
+            "Płacisz 25 złota. +6 maks. HP.",
+        "Climb down" to
+            "Zejdź na dół",
+        "50%: 50 gold. 50%: lose 10 HP." to
+            "50%: 50 złota. 50%: tracisz 10 HP.",
+        "Chained Stranger" to
+            "Skuty Nieznajomy",
+        "\"This loop or the next. Somebody has to break it.\"" to
+            "\"W tej pętli albo w następnej. Ktoś musi ją przerwać.\"",
+        "Break the chain" to
+            "Zerwij łańcuch",
+        "Lose 9 HP. Upgrade a relic." to
+            "Tracisz 9 HP. Ulepszasz relikt.",
+        "Take his purse" to
+            "Weź jego sakiewkę",
+        "+30 gold, but -3 max HP." to
+            "+30 złota, ale -3 maks. HP.",
+        "Humming Orb" to
+            "Buczący Klejnot",
+        "It is warm, and it knows your name." to
+            "Jest ciepły i zna twoje imię.",
+        "Touch it" to
+            "Dotknij",
+        "50%: a rare relic. 50%: -6 max HP." to
+            "50%: rzadki relikt. 50%: -6 maks. HP.",
+        "Smash it" to
+            "Rozbij",
+        "+30 gold, lose 6 HP." to
+            "+30 złota, tracisz 6 HP.",
         "OWNED" to
             "MASZ",
         "USE" to

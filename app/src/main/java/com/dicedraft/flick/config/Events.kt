@@ -25,7 +25,7 @@ data class EventChoice(
 
 data class EventDef(val title: String, val text: String, val choices: List<EventChoice>)
 
-enum class EventId { ALTAR, SMITH, GAMBLER, SPRING, CHEST, COLLECTOR, SLEEPER, DUMMY }
+enum class EventId { ALTAR, SMITH, GAMBLER, SPRING, CHEST, COLLECTOR, SLEEPER, DUMMY, WELL, PRISONER, ORB }
 
 object EventConfig {
     private val leave = EventChoice("Walk on", "Nothing happens.", Effect())
@@ -88,6 +88,30 @@ object EventConfig {
             listOf(
                 EventChoice("Train hard", "Lose 7 HP. +1 Flip in every fight.", Effect(hp = -7, flips = 1)),
                 EventChoice("Rest instead", "Heal 8 HP.", Effect(hp = 8)),
+            ),
+        ),
+        EventId.WELL to EventDef(
+            "Wishing Well", "Far below, something glitters and something splashes.",
+            listOf(
+                EventChoice("Toss a wish", "Pay 25 gold. +6 max HP.", Effect(gold = -25, maxHp = 6)),
+                EventChoice("Climb down", "50%: 50 gold. 50%: lose 10 HP.", Effect(gold = 50), Effect(hp = -10), 50),
+                leave,
+            ),
+        ),
+        EventId.PRISONER to EventDef(
+            "Chained Stranger", "\"This loop or the next. Somebody has to break it.\"",
+            listOf(
+                EventChoice("Break the chain", "Lose 9 HP. Upgrade a relic.", Effect(hp = -9, upgradeRelic = true)),
+                EventChoice("Take his purse", "+30 gold, but -3 max HP.", Effect(gold = 30, maxHp = -3)),
+                leave,
+            ),
+        ),
+        EventId.ORB to EventDef(
+            "Humming Orb", "It is warm, and it knows your name.",
+            listOf(
+                EventChoice("Touch it", "50%: a rare relic. 50%: -6 max HP.", Effect(relic = true, rare = true), Effect(maxHp = -6), 50),
+                EventChoice("Smash it", "+30 gold, lose 6 HP.", Effect(gold = 30, hp = -6)),
+                leave,
             ),
         ),
     )

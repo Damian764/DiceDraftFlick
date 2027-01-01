@@ -9,7 +9,7 @@ Android prototype: Kotlin, Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 Command line: `./gradlew testDebugUnitTest assembleDebug`
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-**Status:** GitHub Actions runs the 89 engine tests, builds the debug APK and publishes
+**Status:** GitHub Actions runs the 91 engine tests, builds the debug APK and publishes
 it under Releases on each push to `main`. It also renders screenshots of the screen
 (`ScreenshotTest.kt`); pushes to other branches publish them to the `ui-screens` branch.
 
@@ -144,10 +144,16 @@ second pair for 30 Echoes; swap between them at the camp. The daily run uses the
 | Hero | First | Second | HP |
 |---|---|---|---|
 | Knight | Stone, Heavy | Prism, Spark | 33 |
-| Rogue | Swingy, Gale | Prism, Gilded | 38 |
+| Rogue | Swingy, Gale | Prism, Gilded | 40 |
 | Berserker | Vampire, Ember | Heavy, Frost | 37 |
 
-Hero HP went down from 35, 42 and 44 to make up for the stronger dice.
+Hero HP went down from 35, 42 and 44 (the Rogue regained 2 in 0.22) to make up for the stronger dice.
+
+## Content pack (0.22)
+- Enemies: the Mimic (bites steal gold), the Soul Eater (heals for each 6+ you place) and the
+  Lava Maw (heals if your Guard is empty).
+- Events: Wishing Well, Chained Stranger, Humming Orb.
+- Relics: Lone Wolf, Smoke Cloak, Kindling, Tower Shield.
 
 ## Difficulty
 Evade chance is (Evade dice total - attack speed) x 10%, at most 90%.
