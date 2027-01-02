@@ -33,5 +33,8 @@ and only Knucklebones remembers. Each release below can be played on its own.
 ## 0.23 Second content pack
 - [x] Twelve relics, three dice, three enemies, four events
 
+## 0.24 Legendaries
+- [x] Eight rare, overpowered relics to chase, eight more relics, the Sealed Vault
+
 ## Maybe later
 - A camp you walk around (needs movement controls and much more art)

@@ -202,7 +202,9 @@ private fun check(games: Int, level: Int) {
                 .filter { play(it, Run(hero, level, GOOD, hunger, it % 2 == 0L)).end.victory }.count()
             "h$hunger=%.1f".format(100.0 * wins / games)
         }
-        println("L$level $hero $line")
+        val held = (1L..games).toList().parallelStream()
+            .filter { play(it, Run(hero, level, GOOD, 1, it % 2 == 0L)).end.relics.any(GameEngine::isLegendary) }.count()
+        println("L$level $hero $line legendary=%.1f".format(100.0 * held / games))
     }
 }
 

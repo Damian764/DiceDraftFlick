@@ -106,7 +106,8 @@ object GameEngine {
             // Nothing placed yet, so the roots have nothing to remember.
             dice = state.dice.filter { it.type != DieType.BONE }.map { it.copy(slot = null) },
             hunger = 1,
-            flips = Rules.FLIPS_PER_FIGHT + state.flipBonus + HeroConfig.all.getValue(state.hero).bonusFlips -
+            flips = Rules.FLIPS_PER_FIGHT + state.flipBonus + HeroConfig.all.getValue(state.hero).bonusFlips +
+                Combat.relic(state, RelicId.HOURGLASS) -
                 if (state.level >= 3) 1 else 0,
         )
         return telegraph(fresh)
@@ -130,7 +131,7 @@ object GameEngine {
             enemyStunned = stunned,
             heavyStrikeReady = false,
             lockedSlot = locked,
-            turnRerolls = Rules.REROLLS_PER_TURN,
+            turnRerolls = Rules.REROLLS_PER_TURN + Combat.relic(state, RelicId.HOURGLASS),
             dice = state.dice.filter { it.type != DieType.BONE }
                 .map { it.copy(slot = null, bonus = 0, hexed = false, stolen = false) },
             bitten = false,
@@ -226,7 +227,7 @@ object GameEngine {
             val target = rng.nextInt(dice.size)
             dice = dice.mapIndexed { i, d -> if (i == target) Faces.turned(d).copy(hexed = true) else d }
         }
-        dice = loadedEdge(state, gemini(state, dice))
+        dice = midas(state, loadedEdge(state, gemini(state, dice)))
         // The Warden confiscates on even turns.
         val seized = state.enemy.id == EnemyId.WARDEN && state.turn % 2 == 0 && !state.enemyStunned
         if (hex == Hex.STEAL_DIE || seized) {
@@ -267,10 +268,20 @@ object GameEngine {
         val useTurn = state.turnRerolls > 0
         return state.copy(
             rngState = rng.state,
-            dice = loadedEdge(state, gemini(state, dice)),
+            dice = midas(state, loadedEdge(state, gemini(state, dice))),
             turnRerolls = if (useTurn) state.turnRerolls - 1 else 0,
             combatRerolls = if (useTurn) state.combatRerolls else state.combatRerolls - 1,
         )
+    }
+
+    /** The Midas Touch lifts every free die to at least its floor. */
+    private fun midas(state: GameState, dice: List<Die>): List<Die> {
+        val floor = Combat.relic(state, RelicId.MIDAS_DIE)
+        if (floor == 0) return dice
+        return dice.map {
+            if (it.slot != null || it.stolen || it.type == DieType.BONE || it.value >= floor) it
+            else it.copy(bonus = floor - it.face)
+        }
     }
 
     private fun loadedEdge(state: GameState, dice: List<Die>): List<Die> {
@@ -362,7 +373,13 @@ object GameEngine {
         }
         val pool = relicPool(state)
         val better = pool.filter { RelicConfig.all.getValue(it).tier != Tier.COMMON }
-        val relics = draw(rng, if (rich && better.isNotEmpty()) better else pool, 1)
+        val chance = when {
+            state.enemy.id == ZoneConfig.of(state.zone).boss -> RelicConfig.LEGEND_BOSS
+            state.elite -> RelicConfig.LEGEND_ELITE
+            else -> RelicConfig.LEGEND_FIGHT
+        }
+        val relics = legend(rng, state, chance)?.let { listOf(it) }
+            ?: draw(rng, if (rich && better.isNotEmpty()) better else pool, 1)
         val extras = buildList<Reward> {
             dieTypes.getOrNull(1)?.let { add(Reward.NewDie(it)) }
             draw(rng, pool - relics.toSet(), 1).forEach { add(Reward.NewRelic(it)) }
@@ -396,8 +413,18 @@ object GameEngine {
         return picked
     }
 
-    private fun relicPool(state: GameState): List<RelicId> =
-        RelicId.entries.filter { it !in state.relics && it !in state.lockedRelics && it !in RelicConfig.mapRelics }
+    private fun relicPool(state: GameState): List<RelicId> = RelicId.entries.filter {
+        it !in state.relics && it !in state.lockedRelics && it !in RelicConfig.mapRelics && !isLegendary(it)
+    }
+
+    fun isLegendary(id: RelicId) = RelicConfig.all.getValue(id).tier == Tier.LEGENDARY
+
+    /** A legendary, [percent] of the time. A run only ever holds one. */
+    private fun legend(rng: Rng, state: GameState, percent: Int): RelicId? {
+        if (state.relics.any(::isLegendary) || rng.nextInt(100) >= percent) return null
+        val open = RelicId.entries.filter { isLegendary(it) && it !in state.lockedRelics }
+        return if (open.isEmpty()) null else rng.pick(open)
+    }
 
     private fun gain(state: GameState, relic: RelicId): GameState {
         val hp = if (relic == RelicId.VITALITY) RelicConfig.all.getValue(relic).value else 0
@@ -531,7 +558,8 @@ object GameEngine {
         if (e.relic) {
             val pool = relicPool(next)
             val better = pool.filter { RelicConfig.all.getValue(it).tier != Tier.COMMON }
-            val id = draw(rng, if (e.rare && better.isNotEmpty()) better else pool, 1).single()
+            val id = legend(rng, next, e.legend)
+                ?: draw(rng, if (e.rare && better.isNotEmpty()) better else pool, 1).single()
             next = gain(next, id)
             gains += RelicConfig.all.getValue(id).title
         }
@@ -558,8 +586,10 @@ object GameEngine {
     fun price(id: RelicId): Int = RelicConfig.price.getValue(RelicConfig.all.getValue(id).tier)
 
     /** Shops charge more on the higher levels. */
-    fun price(state: GameState, id: RelicId): Int =
-        if (state.level >= 4) price(id) * Rules.LEVEL_PRICE_PERCENT / 100 else price(id)
+    fun price(state: GameState, id: RelicId): Int {
+        val list = if (state.level >= 4) price(id) * Rules.LEVEL_PRICE_PERCENT / 100 else price(id)
+        return list * (100 - Combat.relic(state, RelicId.HAGGLER)) / 100
+    }
 
     fun rerollCost(state: GameState): Int = min(
         Rules.SHOP_REROLL_BASE + state.shopRerolls * Rules.SHOP_REROLL_STEP, Rules.SHOP_REROLL_MAX,
@@ -587,7 +617,11 @@ object GameEngine {
         val wanted = slots.count { it != null }
         // Fresh relics first; repeat old ones only if the pool runs dry.
         val fresh = draw(rng, pool - shown, wanted)
-        val stock = (fresh + draw(rng, shown.toList(), wanted - fresh.size)).iterator()
+        val again = draw(rng, shown.filterNot(::isLegendary), wanted - fresh.size)
+        // A legendary left on the shelf is gone after a reroll, unless it turns up again.
+        val prize = if (wanted > 0) legend(rng, state, RelicConfig.LEGEND_REROLL) else null
+        val rolled = fresh + again
+        val stock = (if (prize == null) rolled else listOf(prize) + rolled.drop(1)).iterator()
         return state.copy(
             gold = state.gold - rerollCost(state),
             shopRerolls = state.shopRerolls + 1,
@@ -611,10 +645,12 @@ object GameEngine {
             NodeKind.SHOP -> {
                 val rng = Rng(Seeds.mix(state.seed, place(state, node.row), node.col, -2))
                 val stock = draw(rng, relicPool(state), Rules.SHOP_SLOTS)
+                val prize = legend(rng, state, RelicConfig.LEGEND_SHOP)
+                val wares = if (prize == null) stock else listOf(prize) + stock.drop(1)
                 val tool = draw(rng, RelicConfig.mapRelics.filter { it !in state.relics }, 1)
                 moved.copy(
                     phase = Phase.SHOP, shopRerolls = 0, rngState = rng.state,
-                    shop = List(Rules.SHOP_SLOTS) { stock.getOrNull(it) } + tool,
+                    shop = List(Rules.SHOP_SLOTS) { wares.getOrNull(it) } + tool,
                 )
             }
             NodeKind.EVENT -> {

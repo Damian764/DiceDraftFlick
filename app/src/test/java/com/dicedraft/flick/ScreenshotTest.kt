@@ -456,6 +456,24 @@ class ScreenshotTest {
         drafting().let { s -> s.copy(dice = s.dice.mapIndexed { i, d -> if (i < 3) d.copy(type = listOf(DieType.BRAMBLE, DieType.CINDER, DieType.WILD)[i]) else d }) },
     )
 
+    private fun offering() = drafting().copy(
+        phase = Phase.REWARD,
+        rewards = listOf(Reward.NewRelic(RelicId.DRAGON_HEART), Reward.NewRelic(RelicId.HAGGLER), Reward.NewDie(DieType.WILD)),
+    )
+
+    @Test fun legendaryReward() = capture("85-legendary-reward", offering())
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun legendaryShop() = polishCapture(
+        "86-pl-legendary-shop",
+        drafting().copy(phase = Phase.SHOP, gold = 200, shop = listOf(RelicId.MIDAS_DIE, RelicId.PHOENIX_CROWN, RelicId.STORM_CROWN, RelicId.AEGIS, RelicId.THUNDERSTONE)),
+    )
+
+    @Test fun codexLegends() = menu("87-codex-legends", sample().copy(seenRelics = setOf(RelicId.HOURGLASS, RelicId.PHANTOM_VEIL, RelicId.GLASS_CANNON))) {
+        tap("CODEX")
+        tap("RELICS")
+    }
+
     @Test fun newDice() = capture(
         "72-new-dice",
         drafting().let { s -> s.copy(dice = s.dice.mapIndexed { i, d -> if (i < 2) d.copy(type = listOf(DieType.BLADE, DieType.HEART)[i]) else d }) },

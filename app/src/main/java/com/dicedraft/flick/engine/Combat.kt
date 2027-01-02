@@ -89,8 +89,9 @@ object Combat {
         if (slot == SlotType.ATTACK) total += effect(dice, DieType.BLADE)
         if (slot == SlotType.CHARGE) total += effect(dice, DieType.SPARK)
         if (slot == SlotType.GUARD) total += effect(dice, DieType.STONE)
+        if (slot == SlotType.ATTACK && combo == Combo.RUN) total += Rules.ATTACK_RUN_BONUS
+        if (slot == SlotType.ATTACK) total += total * relic(state, RelicId.DRAGON_HEART) / 100
         return total + when {
-            slot == SlotType.ATTACK && combo == Combo.RUN -> Rules.ATTACK_RUN_BONUS
             slot == SlotType.CHARGE && combo == Combo.PAIR -> Rules.CHARGE_PAIR_BONUS
             slot == SlotType.CHARGE && combo == Combo.RUN -> Rules.CHARGE_RUN_BONUS
             else -> 0
@@ -107,6 +108,8 @@ object Combat {
         bonus += min(relic(state, RelicId.MISER), state.gold / 25)
         if (state.diceIn(SlotType.ATTACK).size == 1) bonus += relic(state, RelicId.LONE_WOLF)
         if (state.turn % 3 == 0) bonus += relic(state, RelicId.WAR_HORN)
+        if (state.turn == 1) bonus += relic(state, RelicId.FIRST_STRIKE)
+        bonus += relic(state, RelicId.GLASS_CANNON)
         if (state.enemy.hp * 2 < state.enemy.maxHp) bonus += relic(state, RelicId.EXECUTIONER)
         return bonus
     }
@@ -126,7 +129,8 @@ object Combat {
     fun incomingDamage(state: GameState): Int {
         if (state.enemyStunned) return 0
         val frost = state.dice.filter { it.slot != null && it.type == DieType.FROST }.sumOf { (it.value + 1) / 2 }
-        return max(0, state.enemy.intent.damage - frost)
+        val glass = if (RelicId.GLASS_CANNON in state.relics && state.enemy.intent.damage > 0) 3 else 0
+        return max(0, state.enemy.intent.damage + glass - frost)
     }
 
     fun dodgeChance(state: GameState): Int {
@@ -136,7 +140,10 @@ object Combat {
         val hero = HeroConfig.all.getValue(state.hero).dodgeBonus
         val gale = effect(state.diceIn(SlotType.EVADE), DieType.GALE)
         val sock = state.diceIn(SlotType.EVADE).count { it.value % 2 == 1 } * relic(state, RelicId.ODD_SOCK)
-        return (margin * Rules.EVADE_PERCENT_PER_PIP + pair + hero + gale + sock).coerceIn(0, Rules.EVADE_MAX_PERCENT)
+        val base = (margin * Rules.EVADE_PERCENT_PER_PIP + pair + hero + gale + sock).coerceIn(0, Rules.EVADE_MAX_PERCENT)
+        // The veil may go past the usual ceiling, though never to certainty.
+        val veil = relic(state, RelicId.PHANTOM_VEIL)
+        return if (veil == 0) base else min(95, base + veil)
     }
 
     /** Parry compares the Guard dice, plus the Stone die bonus, with the incoming hit. */
@@ -293,6 +300,19 @@ object Combat {
             state.diceIn(slot).let { it.size == 2 && it.sumOf { d -> d.value } == 7 }
         }
         zap(sevens * relic(state, RelicId.LUCKY_SEVEN), tr("SEVEN"))
+        zap(placed.count { it.value >= 6 } * relic(state, RelicId.HEADSMAN), tr("HEADSMAN"))
+        zap(relic(state, RelicId.THUNDERSTONE), tr("LIGHTNING"))
+        val idle = state.diceIn(SlotType.ATTACK).isEmpty()
+        var aegis = relic(state, RelicId.AEGIS)
+        if (idle) aegis += relic(state, RelicId.TURTLE_SHELL)
+        if (state.playerHp * 3 < state.playerMaxHp) aegis += relic(state, RelicId.LAST_WALL)
+        if (aegis > 0) {
+            shield += aegis
+            step(StepKind.GUARD, tr("+%s SHIELD", aegis), onEnemy = false)
+        }
+        heal(relic(state, RelicId.PHOENIX_CROWN))
+        if (idle) heal(relic(state, RelicId.MEDITATION))
+        addCharge(placed.count { it.value == 1 } * relic(state, RelicId.SPARK_PLUG) + relic(state, RelicId.STORM_CROWN))
         if (SlotType.entries.count { state.diceIn(it).isNotEmpty() } >= 3) {
             zap(relic(state, RelicId.TRINITY), tr("TRINITY"))
         }

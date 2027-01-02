@@ -76,6 +76,22 @@ private val ICONS: Map<RelicId, String> = mapOf(
     RelicId.LUCKY_SEVEN to "............ .rrrrrrrrrr. .rrrrrrrrrr. .rr.....rrr. .......rrr.. ......rrr... .....rrr.... .....rrr.... ....rrr..... ....rrr..... ....rrr..... ............",
     RelicId.TRINITY to "............ .....yy..... ....yyyy.... ....yyyy.... .....yy..... ............ ..bb....rr.. .bbbb..rrrr. .bbbb..rrrr. ..bb....rr.. ............ ............",
     RelicId.RED_FANG to "............ ..wwwwwwww.. ..wwwwwwww.. ...wwwwww... ...wwwwww... ....wwww.... ....www..... .....ww..... .....w...... ......r..... .....rrr.... ......r.....",
+    RelicId.GLASS_CANNON to "............ ............ ..bbbbbbbb.. .bwwbbbbbbbb .bbbbbbbbbbb ..bbbbbbbb.. ....nnnn.... ...nnnnnn... ..kk....kk.. .kssk..kssk. ..kk....kk.. ............",
+    RelicId.TURTLE_SHELL to "............ ....gggg.... ..gggyyggg.. .ggyggggygg. .gyggyyggyg. gggggyyggggg ggyggggggygg gggggggggggg .nnnnnnnnnn. ..ss....ss.. ............ ............",
+    RelicId.FIRST_STRIKE to "............ ......yyy... .....yyy.... ....yyy..... ...yyyyyy... .....yyy.... ....yyy..... ...yy....... ..yy........ ..y......... ............ ............",
+    RelicId.LAST_WALL to "............ ss..ss..ss.. ssssssssssss sksssksssksg kkkkkkkkkkkk ssssssssssss sssksssksss. kkkkkkkkkkkk ssssssssssss sksssksssksg kkkkkkkkkkkk ............",
+    RelicId.SPARK_PLUG to "....ssss.... ....ssss.... ...wwwwww... ...wwwwww... ..ssssssss.. ..ssssssss.. ...kkkkkk... ....ssss.... .....ss..... ...y.ss.y... ....yyyy.... .....yy.....",
+    RelicId.HEADSMAN to "............ ...kkkkkk... ..kkkkkkkk.. .kkkkkkkkkk. .kkwwkkwwkk. .kkwrkkrwkk. .kkkkkkkkkk. ..kkkkkkkk.. ...kkkkkk... ....rrrr.... ............ ............",
+    RelicId.HAGGLER to "............ .....yy..... ...yyyyyy... ..yy.yy..... ..yy.yy..... ...yyyyyy... .....yy.yy.. .....yy.yy.. ...yyyyyy... .....yy..... ............ ............",
+    RelicId.MEDITATION to "............ .....ww..... ....wwww.... .....ww..... ...bbbbbb... ..bbbbbbbb.. .bb.bbbb.bb. .w..bbbb..w. ..bbbbbbbb.. .bbb....bbb. ............ ............",
+    RelicId.DRAGON_HEART to "..yy....yy.. .rrry..yrrr. rrrrrrrrrrrr rryrrrrrrrrr rrrrryyrrrrr rrrryoyrrrrr .rrryooyrrr. ..rrryyrrr.. ...rrrrrr... ....rrrr.... .....rr..... ............",
+    RelicId.AEGIS to "yyyyyyyyyyyy ywwwwyywwwwy ywwwwyywwwwy ywwwyyyywwwy yyyyyyyyyyyy yyyyyyyyyyyy ywwwyyyywwwy .ywwwyywwwy. .ywwwyywwwy. ..ywwyywwy.. ...yyyyyy... .....yy.....",
+    RelicId.PHOENIX_CROWN to "y....yy....y yy...oo...yy yoy.yooy.yoy yooyyooyyooy yoooooooooo. yorooorooroy .oooooooooo. .yyyyyyyyyy. .yryyryyryy. .yyyyyyyyyy. ............ ............",
+    RelicId.MIDAS_DIE to "............ .yyyyyyyyyy. .ywwyyyywwy. .ywwyyyywwy. .yyyyyyyyyy. .yyyywwyyyy. .yyyywwyyyy. .yyyyyyyyyy. .ywwyyyywwy. .ywwyyyywwy. .yyyyyyyyyy. ............",
+    RelicId.HOURGLASS to "yyyyyyyyyyyy .wyyyyyyyyw. ..wyyyyyyw.. ...wyyyyw... ....wyyw.... .....yy..... .....yy..... ....w..w.... ...w.yy.w... ..w.yyyy.w.. .wyyyyyyyyw. yyyyyyyyyyyy",
+    RelicId.THUNDERSTONE to "............ ...sssssss.. ..sssyyssss. .sssyyssssss .ssyysssssss .syyyyysssss .ssssyysssss ..ssyyssssk. ...syysssk.. ....yssskk.. .....kkk.... ............",
+    RelicId.PHANTOM_VEIL to "............ ....bbbb.... ..bbbbbbbb.. .bbkkbbkkbb. .bbkwbbkwbb. .bbbbbbbbbb. .bbbbbbbbbb. .bbbbbbbbbb. .bbbbbbbbbb. .bb.bbbb.bb. .b...bb...b. ............",
+    RelicId.STORM_CROWN to "b....bb....b bb...bb...bb byb.byyb.byb byybbyybbyyb byyyyyyyyyyb .yybyyyybyy. .yyyyyyyyyy. .bbbbbbbbbb. .....yy..... ....yy...... .....y...... ....y.......",
     RelicId.MISER to "..........w. .........ws. ........ws.. .......ws... ......ws.... ..y..ws..... ...yws...... ....yy...... ...n.y...... ..n......... .yy......... ............",
 )
 
@@ -83,6 +99,7 @@ fun tierColor(tier: Tier) = when (tier) {
     Tier.COMMON -> Color(0xFFB8B4AA)
     Tier.RARE -> Color(0xFF4A9BE8)
     Tier.EPIC -> Color(0xFFC774F0)
+    Tier.LEGENDARY -> Color(0xFFFF9A1F)
 }
 
 /** The frame shows the tier; a gold pip marks an upgraded relic. */
@@ -92,7 +109,7 @@ fun RelicIcon(id: RelicId, size: Dp, modifier: Modifier = Modifier, upgraded: Bo
     Box(
         modifier.size(size)
             .background(Palette.night, PixelShape(2.dp))
-            .border(2.dp, tierColor(relic.tier), PixelShape(2.dp))
+            .border(if (relic.tier == Tier.LEGENDARY) 4.dp else 2.dp, tierColor(relic.tier), PixelShape(2.dp))
             .semantics { contentDescription = relic.title + if (upgraded) " +" else "" },
         contentAlignment = Alignment.TopEnd,
     ) {

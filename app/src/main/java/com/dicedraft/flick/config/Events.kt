@@ -12,6 +12,8 @@ data class Effect(
     val upgradeDie: Boolean = false,
     val upgradeRelic: Boolean = false,
     val newDie: Boolean = false,
+    /** Percent chance that the relic is a legendary one. */
+    val legend: Int = 0,
 )
 
 /** [chance] under 100 makes it a gamble: [win] happens or [lose] does. */
@@ -25,7 +27,7 @@ data class EventChoice(
 
 data class EventDef(val title: String, val text: String, val choices: List<EventChoice>)
 
-enum class EventId { ALTAR, SMITH, GAMBLER, SPRING, CHEST, COLLECTOR, SLEEPER, DUMMY, WELL, PRISONER, ORB, LIBRARY, ARMOURY, MUSHROOMS, SHRINE }
+enum class EventId { ALTAR, SMITH, GAMBLER, SPRING, CHEST, COLLECTOR, SLEEPER, DUMMY, WELL, PRISONER, ORB, LIBRARY, ARMOURY, MUSHROOMS, SHRINE, VAULT }
 
 object EventConfig {
     private val leave = EventChoice("Walk on", "Nothing happens.", Effect())
@@ -143,6 +145,16 @@ object EventConfig {
             listOf(
                 EventChoice("Pay tribute", "Pay 45 gold. A rare relic.", Effect(gold = -45, relic = true, rare = true)),
                 EventChoice("Pray", "Heal 10 HP.", Effect(hp = 10)),
+            ),
+        ),
+        EventId.VAULT to EventDef(
+            "Sealed Vault", "The lock is shaped like a hand. It is warm.",
+            listOf(
+                EventChoice(
+                    "Open it with blood", "Lose 10 max HP. A rare relic, 25% legendary.",
+                    Effect(maxHp = -10, relic = true, rare = true, legend = 25),
+                ),
+                leave,
             ),
         ),
     )

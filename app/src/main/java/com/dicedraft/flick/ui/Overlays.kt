@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import androidx.compose.foundation.BorderStroke
 import com.dicedraft.flick.engine.tr
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
@@ -74,7 +75,12 @@ private fun RewardCard(game: GameState, reward: Reward, onClick: () -> Unit) {
         is Reward.UpgradeRelic -> tr("UPGRADE %s", tr(relic!!.title)) to relic.description(true)
         is Reward.Anvil -> tr("ANVIL: %s", AnvilConfig.title(reward.work)) to AnvilConfig.description(reward.work)
     }
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = PixelShape()) {
+    val legendary = relicId != null && GameEngine.isLegendary(relicId)
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = PixelShape(),
+        border = if (legendary) BorderStroke(3.dp, tierColor(Tier.LEGENDARY)) else null,
+    ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (relicId != null) {
                 RelicIcon(relicId, 40.dp, Modifier.padding(end = 10.dp), upgraded = reward is Reward.UpgradeRelic)

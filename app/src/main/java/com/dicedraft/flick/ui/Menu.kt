@@ -1,5 +1,6 @@
 package com.dicedraft.flick.ui
 
+import com.dicedraft.flick.engine.GameEngine
 import com.dicedraft.flick.engine.Camp
 import com.dicedraft.flick.engine.Lang
 import com.dicedraft.flick.engine.tr
@@ -273,7 +274,8 @@ private fun CodexPage(progress: Progress, onBack: () -> Unit) {
             CodexTab.ENEMIES -> EnemyConfig.all.keys.forEach { EnemyEntry(it, progress) }
             CodexTab.RELICS -> {
                 Detail(tr("Found %s of %s", progress.seenRelics.size, RelicId.entries.size))
-                RelicId.entries.forEach { RelicEntry(it, progress) }
+                // Legendaries first, so there is always something to chase.
+                RelicId.entries.sortedByDescending { GameEngine.isLegendary(it) }.forEach { RelicEntry(it, progress) }
             }
             CodexTab.DICE -> {
                 Panel {

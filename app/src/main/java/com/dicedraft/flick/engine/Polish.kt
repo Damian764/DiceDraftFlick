@@ -285,6 +285,84 @@ internal object Polish {
             "Pomódl się",
         "Heal 10 HP." to
             "Leczysz 10 HP.",
+        "LEGENDARY" to
+            "LEGENDARNY",
+        "Glass Cannon" to
+            "Szklana Armata",
+        "Attack +%s, but every hit on you deals 3 more." to
+            "Atak +%s, ale każdy cios w ciebie zadaje o 3 więcej.",
+        "Turtle Shell" to
+            "Żółwia Skorupa",
+        "With no die in Attack, gain %s Shield." to
+            "Bez kości w Ataku dostajesz %s Tarczy.",
+        "First Strike" to
+            "Pierwsze Uderzenie",
+        "Attack +%s on the first turn of a fight." to
+            "Atak +%s w pierwszej turze walki.",
+        "Last Wall" to
+            "Ostatni Mur",
+        "Below a third of HP, gain %s Shield each turn." to
+            "Poniżej jednej trzeciej HP dostajesz %s Tarczy co turę.",
+        "Spark Plug" to
+            "Świeca Zapłonowa",
+        "Each placed 1 adds %s Charge." to
+            "Każda położona 1 dodaje %s Mocy.",
+        "Headsman" to
+            "Topór Kata",
+        "Each placed 6 or more deals %s damage." to
+            "Każda położona 6 lub więcej zadaje %s obrażeń.",
+        "Haggler" to
+            "Targowanie",
+        "Shop relics cost %s%% less." to
+            "Relikty w sklepie są o %s%% tańsze.",
+        "Meditation" to
+            "Medytacja",
+        "With no die in Attack, heal %s." to
+            "Bez kości w Ataku leczysz %s.",
+        "Dragon Heart" to
+            "Serce Smoka",
+        "Your Attack deals %s%% more." to
+            "Twój Atak zadaje o %s%% więcej.",
+        "Aegis of Dawn" to
+            "Egida Świtu",
+        "Gain %s Shield every turn." to
+            "Dostajesz %s Tarczy co turę.",
+        "Phoenix Crown" to
+            "Korona Feniksa",
+        "Heal %s every turn." to
+            "Leczysz %s co turę.",
+        "Midas Touch" to
+            "Dotyk Midasa",
+        "No die ever rolls below %s." to
+            "Żadna kość nie wyrzuci mniej niż %s.",
+        "Loop Hourglass" to
+            "Klepsydra Pętli",
+        "+%s Rerolls each turn and +%s Flips each fight." to
+            "+%s Przerzuty co turę i +%s Obroty w każdej walce.",
+        "Thunderstone" to
+            "Kamień Gromu",
+        "Lightning hits the enemy for %s every turn." to
+            "Piorun uderza wroga za %s co turę.",
+        "Phantom Veil" to
+            "Widmowa Zasłona",
+        "Dodge chance +%s%% while a die is in Evade." to
+            "Szansa uniku +%s%%, gdy w Uniku leży kość.",
+        "Storm Crown" to
+            "Korona Burzy",
+        "Gain %s Charge every turn." to
+            "Dostajesz %s Mocy co turę.",
+        "HEADSMAN" to
+            "KAT",
+        "LIGHTNING" to
+            "PIORUN",
+        "Sealed Vault" to
+            "Zapieczętowany Skarbiec",
+        "The lock is shaped like a hand. It is warm." to
+            "Zamek ma kształt dłoni. Jest ciepły.",
+        "Open it with blood" to
+            "Otwórz własną krwią",
+        "Lose 10 max HP. A rare relic, 25% legendary." to
+            "Tracisz 10 maks. HP. Rzadki relikt, 25% na legendarny.",
         "OWNED" to
             "MASZ",
         "USE" to

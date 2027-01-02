@@ -19,7 +19,7 @@ object Rules {
     /** Floors of the map visible above the hero. */
     const val MAP_SIGHT = 2
 
-    const val PLAYER_HP = 36
+    const val PLAYER_HP = 33
     const val HEAL_BETWEEN_FIGHTS = 6
     /** Share of missing HP restored on entering a new zone. */
     const val ZONE_HEAL_PERCENT = 60
@@ -164,9 +164,15 @@ object AnvilConfig {
 }
 
 object RelicConfig {
-    val price: Map<Tier, Int> = mapOf(Tier.COMMON to 35, Tier.RARE to 55, Tier.EPIC to 85)
+    val price: Map<Tier, Int> = mapOf(Tier.COMMON to 35, Tier.RARE to 55, Tier.EPIC to 85, Tier.LEGENDARY to 120)
     /** How often each tier is offered. */
-    val weight: Map<Tier, Int> = mapOf(Tier.COMMON to 60, Tier.RARE to 30, Tier.EPIC to 10)
+    val weight: Map<Tier, Int> = mapOf(Tier.COMMON to 60, Tier.RARE to 30, Tier.EPIC to 10, Tier.LEGENDARY to 0)
+    /** Legendaries are never in the ordinary draw: each chance to find one is rolled on its own, in percent. */
+    const val LEGEND_FIGHT = 2
+    const val LEGEND_ELITE = 8
+    const val LEGEND_BOSS = 25
+    const val LEGEND_SHOP = 5
+    const val LEGEND_REROLL = 2
     /**
      * Relics that only light up the map. They do nothing in a fight, so they are never a fight
      * reward; each shop sells one on an extra shelf.
@@ -176,6 +182,9 @@ object RelicConfig {
     private fun common(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.COMMON, value, up, text)
     private fun rare(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.RARE, value, up, text)
     private fun epic(title: String, value: Int, up: Int, text: (Int) -> String) = RelicDef(title, Tier.EPIC, value, up, text)
+
+    private fun legendary(title: String, value: Int, up: Int, text: (Int) -> String) =
+        RelicDef(title, Tier.LEGENDARY, value, up, text)
 
     val all: Map<RelicId, RelicDef> = mapOf(
         RelicId.LOADED_EDGE to common("Loaded Edge", 2, 3) { tr("Your lowest die gets +%s each roll.", it) },
@@ -223,6 +232,22 @@ object RelicConfig {
         RelicId.SMOKE_CLOAK to common("Smoke Cloak", 6, 10) { tr("A successful dodge adds %s Charge.", it) },
         RelicId.KINDLING to rare("Kindling", 2, 4) { tr("Your Burn deals +%s each turn.", it) },
         RelicId.TOWER_SHIELD to common("Tower Shield", 4, 7) { tr("Two dice in Guard give %s extra Shield.", it) },
+        RelicId.GLASS_CANNON to rare("Glass Cannon", 10, 14) { tr("Attack +%s, but every hit on you deals 3 more.", it) },
+        RelicId.TURTLE_SHELL to common("Turtle Shell", 8, 12) { tr("With no die in Attack, gain %s Shield.", it) },
+        RelicId.FIRST_STRIKE to common("First Strike", 10, 15) { tr("Attack +%s on the first turn of a fight.", it) },
+        RelicId.LAST_WALL to rare("Last Wall", 9, 14) { tr("Below a third of HP, gain %s Shield each turn.", it) },
+        RelicId.SPARK_PLUG to common("Spark Plug", 5, 8) { tr("Each placed 1 adds %s Charge.", it) },
+        RelicId.HEADSMAN to common("Headsman", 3, 5) { tr("Each placed 6 or more deals %s damage.", it) },
+        RelicId.HAGGLER to common("Haggler", 20, 35) { tr("Shop relics cost %s%% less.", it) },
+        RelicId.MEDITATION to common("Meditation", 4, 6) { tr("With no die in Attack, heal %s.", it) },
+        RelicId.DRAGON_HEART to legendary("Dragon Heart", 100, 150) { tr("Your Attack deals %s%% more.", it) },
+        RelicId.AEGIS to legendary("Aegis of Dawn", 12, 18) { tr("Gain %s Shield every turn.", it) },
+        RelicId.PHOENIX_CROWN to legendary("Phoenix Crown", 6, 9) { tr("Heal %s every turn.", it) },
+        RelicId.MIDAS_DIE to legendary("Midas Touch", 4, 5) { tr("No die ever rolls below %s.", it) },
+        RelicId.HOURGLASS to legendary("Loop Hourglass", 2, 3) { tr("+%s Rerolls each turn and +%s Flips each fight.", it, it) },
+        RelicId.THUNDERSTONE to legendary("Thunderstone", 12, 18) { tr("Lightning hits the enemy for %s every turn.", it) },
+        RelicId.PHANTOM_VEIL to legendary("Phantom Veil", 40, 55) { tr("Dodge chance +%s%% while a die is in Evade.", it) },
+        RelicId.STORM_CROWN to legendary("Storm Crown", 9, 13) { tr("Gain %s Charge every turn.", it) },
         RelicId.SMALL_FRY to common("Small Fry", 3, 4) { tr("Each placed 2 or 3 gives %s Shield.", it) },
         RelicId.EVEN_KEEL to common("Even Keel", 2, 3) { tr("Even dice in Attack deal +%s.", it) },
         RelicId.ODD_SOCK to common("Odd Sock", 12, 18) { tr("Each odd die in Evade adds +%s%% dodge.", it) },
@@ -259,17 +284,17 @@ data class HeroDef(
 object HeroConfig {
     val all: Map<HeroId, HeroDef> = mapOf(
         HeroId.KNIGHT to HeroDef(
-            "Knight", "Balanced. No weakness.", hp = 36,
+            "Knight", "Balanced. No weakness.", hp = 33,
             dice = listOf(DieType.STONE, DieType.HEAVY), secondDice = listOf(DieType.PRISM, DieType.SPARK),
         ),
         HeroId.ROGUE to HeroDef(
             "Rogue", "+2 Flips, +25% dodge, dodges strike back. One Guard slot.",
-            hp = 43, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
+            hp = 40, bonusFlips = 2, dodgeBonus = 25, guardSlots = 1, dodgeDamage = 10,
             dice = listOf(DieType.SWINGY, DieType.GALE), secondDice = listOf(DieType.PRISM, DieType.GILDED),
         ),
         HeroId.BERSERKER to HeroDef(
             "Berserker", "Attack grows as HP drops. One Evade slot.",
-            hp = 40, evadeSlots = 1, ragePerHp = 4,
+            hp = 39, evadeSlots = 1, ragePerHp = 4,
             dice = listOf(DieType.VAMPIRE, DieType.EMBER), secondDice = listOf(DieType.HEAVY, DieType.FROST),
         ),
     )
@@ -554,7 +579,7 @@ object ZoneConfig {
         val past = zone - all.size
         return theme.copy(
             title = theme.title + " " + "I".repeat(1 + (zone / all.size).coerceAtMost(3)),
-            hp = 290 + 90 * past, hpPerStep = 22 + 6 * past, damageBonus = 18 + 4 * past,
+            hp = 290 + 90 * past, hpPerStep = 22 + 6 * past, damageBonus = 18 + 4 * past + past * past / 3,
             bossHp = 850 + 280 * past, gold = 28, bossGold = 130,
         )
     }

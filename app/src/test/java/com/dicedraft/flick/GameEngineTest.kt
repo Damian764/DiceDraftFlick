@@ -493,7 +493,8 @@ class GameEngineTest {
 
     @Test fun eventsApplyOnceThenReturnToTheMap() {
         val s = GameEngine.reduce(event(EventId.ALTAR), Action.ChooseEvent(0)).state
-        assertEquals(Rules.PLAYER_HP - 9, s.playerHp)
+        // The altar's gift may itself be Vitality, which hands some of the blood back.
+        assertEquals(Rules.PLAYER_HP - 9 + s.playerMaxHp - Rules.PLAYER_HP, s.playerHp)
         assertEquals(1, s.relics.size)
         assertNotNull(s.eventResult)
         assertEquals(s, GameEngine.reduce(s, Action.ChooseEvent(0)).state)
@@ -880,5 +881,27 @@ class GameEngineTest {
         assertEquals(96, bramble.end().enemy.hp)
         val cinder = base.copy(dice = listOf(Die(0, DieType.CINDER, 4))).put(0, SlotType.CHARGE)
         assertEquals(98, cinder.end().enemy.hp)
+    }
+
+    @Test fun legendariesChangeTheFight() {
+        fun with(relic: RelicId, vararg faces: Int) = drafting(*faces).copy(relics = setOf(relic))
+        assertEquals(100 - 10, with(RelicId.DRAGON_HEART, 5).put(0, SlotType.ATTACK).end().enemy.hp)
+        assertEquals(100 - 12, with(RelicId.THUNDERSTONE, 5).end().enemy.hp)
+    }
+
+    @Test fun legendariesAreRareAndNeverInTheOrdinaryPool() {
+        val legends = RelicId.entries.filter(GameEngine::isLegendary)
+        assertEquals(8, legends.size)
+        var offered = 0
+        var fights = 0
+        for (seed in 1..600) {
+            val base = drafting(6).copy(seed = "L$seed")
+            val won = base.copy(enemy = base.enemy.copy(hp = 1)).put(0, SlotType.ATTACK).end()
+            val found = won.rewards.filterIsInstance<Reward.NewRelic>().count { GameEngine.isLegendary(it.id) }
+            assertTrue(found <= 1)
+            offered += found
+            fights++
+        }
+        assertTrue("legendary in $offered of $fights fights", offered in 1..fights / 20)
     }
 }
